@@ -1,5 +1,12 @@
 'use client';
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useReducer,
+  useRef,
+} from 'react';
 import { jobKey, validateRows, type SourceRow } from '../lib/domain';
 import { firstJobShouldSelectSaved } from '../lib/first-job';
 import { isTerminal } from '../lib/outcomes';
@@ -71,7 +78,6 @@ export function useWorkspaceRuntime() {
     [editor, setEditor] = useState<Editor | null>(null),
     [search, setSearch] = useState(''),
     [busy, setBusy] = useState(false),
-    [message, setMessage] = useState(''),
     [signedOut, setSignedOut] = useState(false),
     [loaded, setLoaded] = useState(false),
     [report, setReport] = useState<Report | null>(null),
@@ -82,6 +88,14 @@ export function useWorkspaceRuntime() {
     [showAddJob, setShowAddJob] = useState(false),
     [handoffOpen, setHandoffOpen] = useState(false),
     [historyNext, setHistoryNext] = useState<Record<string, string | null>>({});
+  // The log line keeps the time its message was set: the clock is read when it is set, not on render.
+  const [{ message, messageTime }, setMessage] = useReducer(
+    (_: { message: string; messageTime: string }, next: string) => ({
+      message: next,
+      messageTime: next ? new Date().toTimeString().slice(0, 8) : '--:--:--',
+    }),
+    { message: '', messageTime: '--:--:--' },
+  );
   const [modal, setModal] = useState<RuntimeModal>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyReturnRef = useRef<HTMLElement | null>(null);
@@ -131,6 +145,12 @@ export function useWorkspaceRuntime() {
       return [];
     }
   }, [importText]);
+  // The fit check is dated once a minute, not on every render.
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date().toISOString()), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const selected = editor?.jobId ?? '',
     draft = editor?.draft ?? '',
     blocker = editor?.blocker ?? '',
@@ -140,7 +160,7 @@ export function useWorkspaceRuntime() {
           current,
           sources.filter((s) => s.job_key === current.job_key),
           facts,
-          new Date().toISOString(),
+          now,
         )
       : null;
   const inspect = useInspect(
@@ -982,6 +1002,7 @@ export function useWorkspaceRuntime() {
     selected,
     selectedRef,
     sessionRef,
+    messageTime,
     setMessage,
     setEditor,
     setHistoryOpen,

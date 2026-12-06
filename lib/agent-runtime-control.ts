@@ -42,6 +42,7 @@ import {
   type Fact,
 } from './profile.ts';
 import { loadFacts } from './store.ts';
+import { isRecordId } from './guards.ts';
 
 type AgentControlDeps = {
   fetch?: typeof fetch | undefined;
@@ -967,11 +968,9 @@ export async function answerAgentSession(
     typeof args.question === 'string'
       ? args.question
       : 'Missing application field';
-  const fieldKey =
-    typeof args.field_key === 'string' &&
-    /^[\w.:-]{1,128}$/.test(args.field_key)
-      ? args.field_key
-      : factFieldKey(question);
+  const fieldKey = isRecordId(args.field_key)
+    ? args.field_key
+    : factFieldKey(question);
   const proposed = await proposeAnswerFact(
     db,
     owner,

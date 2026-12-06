@@ -1,3 +1,4 @@
+import { hasOnlyKeys, isRecordId, isText, isVersion } from './guards.ts';
 import {
   factClaimFromAnswer,
   factFieldKey,
@@ -42,42 +43,44 @@ type Decision = {
   answer: string;
 };
 
+const DECISION_FIELDS = [
+  'action',
+  'id',
+  'version',
+  'preference_version',
+  'viewer',
+  'operation_id',
+  'choice',
+  'remember',
+  'answer',
+  'save_profile',
+] as const;
+
+const hasDecisionIdentity = (value: Record<string, unknown>) =>
+  hasOnlyKeys(value, DECISION_FIELDS) &&
+  value.action === 'drafting-decision' &&
+  isRecordId(value.id) &&
+  isRecordId(value.operation_id) &&
+  typeof value.viewer === 'string' &&
+  isVersion(value.version) &&
+  isVersion(value.preference_version);
+
+/** Only a delegation may be remembered; only an answer may be saved to the profile and carry text. */
+const hasConsistentChoice = (value: Record<string, unknown>) => {
+  const { choice, remember, save_profile: saveProfile, answer } = value;
+  if (!['delegate', 'answer', 'reset'].includes(String(choice))) return false;
+  if (typeof remember !== 'boolean' || (choice !== 'delegate' && remember))
+    return false;
+  if (saveProfile != null && typeof saveProfile !== 'boolean') return false;
+  if (saveProfile === true && choice !== 'answer') return false;
+  if (!isText(answer, 2000, true)) return false;
+  return choice === 'answer' ? answer.trim() !== '' : answer === '';
+};
+
 export function validateDraftingDecision(
   value: Record<string, unknown>,
 ): Decision {
-  const fields = [
-    'action',
-    'id',
-    'version',
-    'preference_version',
-    'viewer',
-    'operation_id',
-    'choice',
-    'remember',
-    'answer',
-    'save_profile',
-  ];
-  if (
-    Object.keys(value).some((key) => !fields.includes(key)) ||
-    value.action !== 'drafting-decision' ||
-    typeof value.id !== 'string' ||
-    !/^[\w.:-]{1,128}$/.test(value.id) ||
-    typeof value.operation_id !== 'string' ||
-    !/^[\w.:-]{1,128}$/.test(value.operation_id) ||
-    typeof value.viewer !== 'string' ||
-    !Number.isSafeInteger(value.version) ||
-    Number(value.version) < 1 ||
-    !Number.isSafeInteger(value.preference_version) ||
-    Number(value.preference_version) < 1 ||
-    !['delegate', 'answer', 'reset'].includes(String(value.choice)) ||
-    typeof value.remember !== 'boolean' ||
-    (value.choice !== 'delegate' && value.remember) ||
-    (value.save_profile != null && typeof value.save_profile !== 'boolean') ||
-    (value.save_profile === true && value.choice !== 'answer') ||
-    typeof value.answer !== 'string' ||
-    value.answer.length > 2000 ||
-    (value.choice === 'answer' ? !value.answer.trim() : value.answer !== '')
-  )
+  if (!hasDecisionIdentity(value) || !hasConsistentChoice(value))
     throw Error(
       'Choose a drafting decision with the current job and preference versions. Keep your answer under 2,000 characters.',
     );
@@ -94,7 +97,7 @@ function storedQuestionIdentity(
     const split = text.indexOf(': ');
     if (split > prefix.length) {
       const jobId = text.slice(prefix.length, split);
-      if (/^[\w.:-]{1,128}$/.test(jobId)) return text.slice(split + 2);
+      if (isRecordId(jobId)) return text.slice(split + 2);
     }
   }
   const sep = claim.indexOf(': ');
@@ -230,11 +233,11 @@ export async function saveDraftingDecision(
       WHERE EXISTS (SELECT 1 FROM jobs WHERE id=? AND owner=? AND version=?)
       AND COALESCE((SELECT drafting_version FROM preferences WHERE owner=?),1)=?
       AND NOT EXISTS (SELECT 1 FROM events WHERE id=?)${
-          protectOccupant
-            ? `
+        protectOccupant
+          ? `
       AND EXISTS (SELECT 1 FROM profile_facts WHERE owner=? AND id=? AND field_key=? AND claim=? AND evidence=? AND status=?)`
-            : ''
-        }`,
+          : ''
+      }`,
       )
       .bind(
         eventId,
@@ -303,11 +306,7 @@ export async function saveDraftingDecision(
           claim,
         ),
     );
-    if (
-      protectOccupant &&
-      occupying &&
-      occupying.status !== 'Verified'
-    )
+    if (protectOccupant && occupying && occupying.status !== 'Verified')
       statements.push(
         // After re-proposal so changes() adjacency stays intact. Guard with the
         // successful receipt and resulting job version, not changes(): a no-op

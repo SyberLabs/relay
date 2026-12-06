@@ -14,8 +14,8 @@ type SessionGate = {
 
 export type WorkspaceSession = {
   gate: SessionGate;
-  lastAck?: SaveSnapshot;
-  viewer?: string;
+  lastAck?: SaveSnapshot | undefined;
+  viewer?: string | undefined;
 };
 
 type WorkspaceReply = {

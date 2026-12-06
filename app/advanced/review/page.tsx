@@ -150,6 +150,7 @@ export default function Review() {
       setMessage(
         e instanceof Error ? e.message : 'Unable to complete request.',
       );
+      return undefined;
     } finally {
       if (pageWorkIsLive(sessionRef.current, started)) setBusy(false);
     }

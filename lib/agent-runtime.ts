@@ -31,7 +31,7 @@ export type ToolResultInput = {
   call_id: string;
   success: boolean;
   output?: string;
-  error?: string;
+  error?: string | undefined;
 };
 
 export type RuntimeSnapshot = {

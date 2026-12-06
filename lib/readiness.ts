@@ -72,8 +72,8 @@ export function readiness({
   outcomes: { kind: string; receipt: string | null }[];
   refusals: unknown[];
   budgetDrafts: number;
-  requested?: number;
-  staleFacts?: boolean;
+  requested?: number | undefined;
+  staleFacts?: boolean | undefined;
 }): Readiness {
   const reviewed = drafts.filter((d) => d.verdict !== 'Logged');
   const logged = drafts.filter((d) => d.verdict === 'Logged');

@@ -31,7 +31,7 @@ export function RuntimeShell({
   historyDisabled,
 }: {
   children: ReactNode;
-  onNavigate?: (event: { preventDefault: () => void }) => void;
+  onNavigate: (event: { preventDefault: () => void }) => void;
   lead: string;
   live: boolean;
   stateText: string;

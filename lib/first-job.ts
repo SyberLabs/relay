@@ -10,9 +10,9 @@ type FirstJobFields = {
 };
 
 export type FirstJobErrors = {
-  title?: string;
-  url?: string;
-  notes?: string;
+  title?: string | undefined;
+  url?: string | undefined;
+  notes?: string | undefined;
 };
 
 export type FirstJobRecord = {

@@ -22,7 +22,7 @@ const AGENTS_PATH = '/v1/agents/';
 type OpenAIAgentsOptions = {
   apiKey: string;
   model: string;
-  fetch?: typeof fetch;
+  fetch?: typeof fetch | undefined;
   now?: () => number;
   timeoutMs?: number;
   settleDelayMs?: number;

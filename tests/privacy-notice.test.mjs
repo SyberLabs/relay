@@ -40,10 +40,6 @@ void test('the data notice states current shipped practices and is linked', asyn
     await readFile('app/runtime-shell.tsx', 'utf8'),
     /href="\/privacy"[\s\S]{0,40}onClick=\{onNavigate\}/,
   );
-  assert.match(
-    await readFile('app/shell.tsx', 'utf8'),
-    /href="\/privacy"[\s\S]{0,80}onClick=\{onNavigate\}/,
-  );
   assert.match(await source('README.md'), /\/privacy/);
 });
 

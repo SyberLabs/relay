@@ -47,13 +47,7 @@ const pageIcons = {
   '/advanced': Settings2,
 } as const;
 
-export function ShellNav({
-  current,
-  onNavigate,
-}: {
-  current: ShellPage;
-  onNavigate?: (event: { preventDefault: () => void }) => void;
-}) {
+function ShellNav({ current }: { current: ShellPage }) {
   const pageLink = (
     item:
       | (typeof PRIMARY_PAGE_LINKS)[number]
@@ -68,7 +62,6 @@ export function ShellNav({
         className={'nav nav-page' + (active ? ' active' : '')}
         href={item.href}
         key={item.href}
-        onClick={onNavigate}
       >
         <Icon size={18} />
         {item.label}
@@ -102,7 +95,6 @@ export function ShellNav({
                 className="nav nav-filter"
                 href={queueHref(item.value)}
                 key={item.value}
-                onClick={onNavigate}
               >
                 <Icon size={18} />
                 {item.label}
@@ -135,39 +127,6 @@ export function ShellNav({
   );
 }
 
-function AppShell({
-  children,
-  current,
-  onNavigate,
-}: {
-  children: ReactNode;
-  current: ShellPage;
-  onNavigate?: (event: { preventDefault: () => void }) => void;
-}) {
-  return (
-    <div className="shell">
-      <a className="skip" href="#workspace-main">
-        Skip to main content
-      </a>
-      <aside className="sidebar">
-        <Link className="brand" href="/" onClick={onNavigate}>
-          <Lockup />
-        </Link>
-        <ShellNav current={current} onNavigate={onNavigate} />
-        <div className="sidebottom">
-          <p>External agents apply under your permissions.</p>
-          <p>
-            <Link href="/privacy" onClick={onNavigate}>
-              How Relay uses your data
-            </Link>
-          </p>
-        </div>
-      </aside>
-      {children}
-    </div>
-  );
-}
-
 export function ProductShell({
   current,
   children,
@@ -176,10 +135,25 @@ export function ProductShell({
   children: ReactNode;
 }) {
   return (
-    <AppShell current={current}>
+    <div className="shell">
+      <a className="skip" href="#workspace-main">
+        Skip to main content
+      </a>
+      <aside className="sidebar">
+        <Link className="brand" href="/">
+          <Lockup />
+        </Link>
+        <ShellNav current={current} />
+        <div className="sidebottom">
+          <p>External agents apply under your permissions.</p>
+          <p>
+            <Link href="/privacy">How Relay uses your data</Link>
+          </p>
+        </div>
+      </aside>
       <main className="productpage" id="workspace-main">
         {children}
       </main>
-    </AppShell>
+    </div>
   );
 }

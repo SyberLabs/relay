@@ -7,7 +7,7 @@ export function ApplicationEvidence({
   name,
 }: {
   selected: ApplicationOperation;
-  name?: string;
+  name?: string | undefined;
 }) {
   const manifest: SubmissionManifest = JSON.parse(selected.manifest);
   return (

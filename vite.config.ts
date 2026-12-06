@@ -72,13 +72,9 @@ export default defineConfig(async () => {
               : {}),
           },
         },
-    preview: process.env.RELAY_CI_STATE
-      ? undefined
-      : {
-          host: 'localhost',
-          port: DEV_PORT,
-          strictPort: true,
-        },
+    ...(process.env.RELAY_CI_STATE
+      ? {}
+      : { preview: { host: 'localhost', port: DEV_PORT, strictPort: true } }),
     plugins: [
       vinext(),
       sites(),

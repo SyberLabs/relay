@@ -5,10 +5,6 @@ import { drainBoundedBody } from '../lib/request-origin.ts';
 
 const NO_STORE = { 'cache-control': 'no-store' };
 const isRead = (request) => request.method === 'GET' || request.method === 'HEAD';
-// Only known static paths bypass durable usage accounting. An asset miss
-// still passes through the same guard as every page/API, including new routes.
-const isStaticPath = (pathname) =>
-  /^\/(?:_next\/static\/|assets\/)/.test(pathname) || pathname === '/favicon.ico';
 const AUTH_REDIRECTS = new Map([
   ['/signout-with-chatgpt', '/cdn-cgi/access/logout'],
   ['/signin-with-chatgpt', '/'],
@@ -80,7 +76,9 @@ export async function handleRequest(request, env, context, app, keyResolver) {
   }
   const redirect = AUTH_REDIRECTS.get(url.pathname);
   if (redirect) return deny(Response.redirect(`${url.origin}${redirect}`, 302));
-  const staticPath = isStaticPath(url.pathname);
+  // Only known static paths bypass durable usage accounting. An asset miss
+  // still passes through the same guard as every page/API, including new routes.
+  const staticPath = /^\/(?:_next\/static\/|assets\/)/.test(url.pathname) || url.pathname === '/favicon.ico';
   const staticAsset = isRead(request) && staticPath ? await asset(request, env) : null;
   if (staticAsset) return staticAsset;
   const bounded = await guarded(request, env);

@@ -44,7 +44,7 @@ import {
 import { loadFacts } from './store.ts';
 
 type AgentControlDeps = {
-  fetch?: typeof fetch;
+  fetch?: typeof fetch | undefined;
 };
 
 type SessionRow = {

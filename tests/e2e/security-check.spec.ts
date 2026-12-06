@@ -47,11 +47,11 @@ function toRequest(req: IncomingMessage, body: Buffer, port: number) {
   }
   headers.set('oai-authenticated-user-id', 'cloudflare:alice');
   return new Request(`http://127.0.0.1:${port}${req.url}`, {
-    method: req.method,
+    method: req.method ?? 'GET',
     headers,
     body:
       req.method === 'GET' || req.method === 'HEAD'
-        ? undefined
+        ? null
         : new Uint8Array(body),
   });
 }

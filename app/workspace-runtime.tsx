@@ -60,6 +60,24 @@ import type { Job, Report, ReviewEvent, Source } from './workspace-types';
 
 export type { Job, Report, ReviewEvent, Source } from './workspace-types';
 
+const SAVED_MESSAGES = new Map<unknown, string>([
+  ['save', 'Saved. Your review is preserved.'],
+  [
+    'progress',
+    'Progress saved. Saved wording and application status are unchanged.',
+  ],
+  ['replay', 'Replay complete. No records changed.'],
+  ['preview', 'Preview complete. No records were imported.'],
+]);
+
+function savedMessage(body: Record<string, unknown>): string {
+  if (body.action !== 'drafting-decision')
+    return SAVED_MESSAGES.get(body.action) ?? 'Workspace updated.';
+  return body.choice === 'reset'
+    ? 'Preference updated. Your assistant will ask you again.'
+    : 'Decision saved. Your assistant can continue from this job.';
+}
+
 export function useWorkspaceRuntime() {
   const [draftingPreference, setDraftingPreference] = useState(
     defaultDraftingPreference,
@@ -443,7 +461,10 @@ export function useWorkspaceRuntime() {
       historyReturnRef.current?.focus?.();
     };
   }, [historyOpen]);
-  async function run(body: Record<string, unknown>, saved?: SaveSnapshot) {
+  async function run(
+    body: Record<string, unknown>,
+    saved?: SaveSnapshot,
+  ): Promise<true | undefined> {
     const started = beginMutation(sessionRef.current.gate);
     setBusy(true);
     setMessage('');
@@ -477,24 +498,11 @@ export function useWorkspaceRuntime() {
       if (body.action === 'import') setPreviewedImport('');
       await refresh(saved);
       if (!mutationIsLive(sessionRef.current.gate, started)) return;
-      setMessage(
-        body.action === 'drafting-decision'
-          ? body.choice === 'reset'
-            ? 'Preference updated. Your assistant will ask you again.'
-            : 'Decision saved. Your assistant can continue from this job.'
-          : body.action === 'save'
-            ? 'Saved. Your review is preserved.'
-            : body.action === 'progress'
-              ? 'Progress saved. Saved wording and application status are unchanged.'
-              : body.action === 'replay'
-                ? 'Replay complete. No records changed.'
-                : body.action === 'preview'
-                  ? 'Preview complete. No records were imported.'
-                  : 'Workspace updated.',
-      );
+      setMessage(savedMessage(body));
       return true;
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to save.');
+      return undefined;
     } finally {
       setBusy(false);
     }

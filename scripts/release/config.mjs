@@ -2,70 +2,88 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { accessConfig } from '../../deploy/access.mjs';
 
-export function releaseConfig(env, build, { bundled = true } = {}) {
+const LIVE_MODEL = 'gpt-6-astra';
+const oneOf = (values) => (value) => values.includes(value ?? '');
+const matches = (expression) => (value) => expression.test(value ?? '');
+
+// Checked in order; the first failing rule names the release variable.
+const ENV_RULES = [
+  [
+    'TURNSTILE_SITE_KEY',
+    matches(/^[a-zA-Z0-9_-]{3,100}$/),
+    'Invalid or missing TURNSTILE_SITE_KEY',
+  ],
+  ['RELAY_PAUSE', oneOf(['', 'writes', 'all']), 'Invalid RELAY_PAUSE'],
+  [
+    'RELAY_AGENTS',
+    oneOf(['', 'off', 'memory', 'live']),
+    'Invalid RELAY_AGENTS',
+  ],
+];
+
+const ID_RULES = {
+  CLOUDFLARE_ACCOUNT_ID: /^[a-f0-9]{32}$/,
+  D1_DATABASE_ID:
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
+  WORKER_NAME: /^relay-(staging|production)$/,
+  RELEASE_SHA: /^[a-f0-9]{40}$/,
+};
+
+function agentsRefusal(env) {
+  const live = env.RELAY_AGENTS === 'live';
+  if (live && env.RELAY_AGENTS_LIVE !== '1')
+    return 'RELAY_AGENTS=live requires RELAY_AGENTS_LIVE=1';
+  const model = env.RELAY_AGENTS_MODEL;
+  if (model && ![LIVE_MODEL, 'relay-memory'].includes(model))
+    return 'Invalid RELAY_AGENTS_MODEL';
+  if (live && (model ?? LIVE_MODEL) !== LIVE_MODEL)
+    return `Live Agents API allows only ${LIVE_MODEL}`;
+  return null;
+}
+
+function requireValidEnv(env) {
   accessConfig(env);
-  if (!/^[a-zA-Z0-9_-]{3,100}$/.test(env.TURNSTILE_SITE_KEY ?? '')) {
-    throw new Error('Invalid or missing TURNSTILE_SITE_KEY');
-  }
-  if (!['', 'writes', 'all'].includes(env.RELAY_PAUSE ?? ''))
-    throw new Error('Invalid RELAY_PAUSE');
-  if (!['', 'off', 'memory', 'live'].includes(env.RELAY_AGENTS ?? '')) {
-    throw new Error('Invalid RELAY_AGENTS');
-  }
-  if ((env.RELAY_AGENTS ?? '') === 'live' && env.RELAY_AGENTS_LIVE !== '1') {
-    throw new Error('RELAY_AGENTS=live requires RELAY_AGENTS_LIVE=1');
-  }
-  if (
-    env.RELAY_AGENTS_MODEL &&
-    !['gpt-6-astra', 'relay-memory'].includes(env.RELAY_AGENTS_MODEL)
-  ) {
-    throw new Error('Invalid RELAY_AGENTS_MODEL');
-  }
-  if (
-    (env.RELAY_AGENTS ?? '') === 'live' &&
-    (env.RELAY_AGENTS_MODEL ?? 'gpt-6-astra') !== 'gpt-6-astra'
-  ) {
-    throw new Error('Live Agents API allows only gpt-6-astra');
-  }
-  for (const [name, expression] of Object.entries({
-    CLOUDFLARE_ACCOUNT_ID: /^[a-f0-9]{32}$/,
-    D1_DATABASE_ID:
-      /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
-    WORKER_NAME: /^relay-(staging|production)$/,
-    RELEASE_SHA: /^[a-f0-9]{40}$/,
-  })) {
+  for (const [name, valid, message] of ENV_RULES)
+    if (!valid(env[name])) throw new Error(message);
+  const agents = agentsRefusal(env);
+  if (agents) throw new Error(agents);
+  for (const [name, expression] of Object.entries(ID_RULES))
     if (!expression.test(env[name] ?? ''))
       throw new Error(`Invalid or missing ${name}`);
-  }
   if (env.D1_DATABASE_ID === '00000000-0000-4000-8000-000000000000')
     throw new Error('Placeholder database forbidden');
+}
+
+const isBareHttpsOrigin = (url) =>
+  url.protocol === 'https:' &&
+  url.pathname === '/' &&
+  !url.username &&
+  !url.password &&
+  !url.port &&
+  !url.search &&
+  !url.hash &&
+  !url.hostname.endsWith('.');
+
+/** @returns {{ hostname: string, workersDev: boolean }} */
+function deployTarget(env) {
   const origin = new URL(env.DEPLOY_URL);
-  if (
-    origin.protocol !== 'https:' ||
-    origin.pathname !== '/' ||
-    origin.username ||
-    origin.password ||
-    origin.port ||
-    origin.search ||
-    origin.hash ||
-    origin.hostname.endsWith('.')
-  ) {
+  if (!isBareHttpsOrigin(origin))
     throw new Error('DEPLOY_URL must be an HTTPS origin');
-  }
-  const hostname = origin.hostname;
+  const { hostname } = origin;
   const workersDev =
     hostname === 'workers.dev' || hostname.endsWith('.workers.dev');
+  if (!workersDev) return { hostname, workersDev };
   const subdomain = env.WORKERS_DEV_SUBDOMAIN ?? '';
-  if (workersDev) {
-    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain)) {
-      throw new Error('Invalid or missing WORKERS_DEV_SUBDOMAIN');
-    }
-    if (
-      hostname !== `${env.WORKER_NAME}.${subdomain.toLowerCase()}.workers.dev`
-    ) {
-      throw new Error('DEPLOY_URL must be the exact workers.dev origin');
-    }
-  }
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain))
+    throw new Error('Invalid or missing WORKERS_DEV_SUBDOMAIN');
+  if (hostname !== `${env.WORKER_NAME}.${subdomain.toLowerCase()}.workers.dev`)
+    throw new Error('DEPLOY_URL must be the exact workers.dev origin');
+  return { hostname, workersDev };
+}
+
+export function releaseConfig(env, build, { bundled = true } = {}) {
+  requireValidEnv(env);
+  const { hostname, workersDev } = deployTarget(env);
   return {
     name: env.WORKER_NAME,
     account_id: env.CLOUDFLARE_ACCOUNT_ID,
@@ -108,7 +126,7 @@ export function releaseConfig(env, build, { bundled = true } = {}) {
       RELAY_PAUSE: env.RELAY_PAUSE ?? '',
       RELAY_AGENTS: env.RELAY_AGENTS ?? '',
       RELAY_AGENTS_LIVE: env.RELAY_AGENTS_LIVE ?? '',
-      RELAY_AGENTS_MODEL: env.RELAY_AGENTS_MODEL ?? 'gpt-6-astra',
+      RELAY_AGENTS_MODEL: env.RELAY_AGENTS_MODEL ?? LIVE_MODEL,
     },
     observability: { enabled: true, head_sampling_rate: 0.1 },
   };

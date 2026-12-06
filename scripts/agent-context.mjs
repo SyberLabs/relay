@@ -21,7 +21,7 @@ export const stages = {
   release: ['docs/development/04-release/CONTEXT.md', 'docs/hosting.md'],
 };
 export const MAX_FILE_BYTES = 24 * 1024;
-export const MAX_PACKET_BYTES = 48 * 1024;
+const MAX_PACKET_BYTES = 48 * 1024;
 
 const exec = promisify(execFile);
 async function git(root, args) {

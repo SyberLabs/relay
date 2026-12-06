@@ -5,8 +5,8 @@
 // is a local record of something that actually happened, set by an explicit
 // action here, so the existing import status matrix is untouched and
 // rediscovery can never resurrect a job that has already ended.
-export const terminalStates = ['Offer', 'Accepted', 'Closed'] as const;
-export const outcomeKinds = [
+const terminalStates = ['Offer', 'Accepted', 'Closed'] as const;
+const outcomeKinds = [
   'submitted',
   'response',
   'screen',
@@ -17,7 +17,7 @@ export const outcomeKinds = [
   'ghosted',
   'withdrawn',
 ] as const;
-export type OutcomeKind = (typeof outcomeKinds)[number];
+type OutcomeKind = (typeof outcomeKinds)[number];
 // What each recorded event does to the job's status. Progress through a live
 // loop does not change status, because the status already says Live loop; only
 // the ends of the process move it.
@@ -48,7 +48,7 @@ export function isTerminal(status: string): boolean {
 export function statusAfter(kind: OutcomeKind): string | null {
   return resulting[kind];
 }
-export function countsAsResponse(kind: string): boolean {
+function countsAsResponse(kind: string): boolean {
   return responded.has(kind as OutcomeKind);
 }
 // The receipt invariant. A submission recorded here must carry proof, because a
@@ -107,7 +107,7 @@ export function validateOutcome(
     detail,
   };
 }
-export type OutcomeRow = {
+type OutcomeRow = {
   job_id: string;
   kind: string;
   receipt: string | null;

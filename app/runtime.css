@@ -528,7 +528,6 @@
 .runtime .card.job.selected {
   box-shadow: inset 2px 0 0 var(--sy-accent-relay);
 }
-.runtime .core-review,
 .runtime .draft-editor {
   border: 0;
   background: transparent;
@@ -709,19 +708,6 @@
 }
 .log a:hover {
   color: var(--dim);
-}
-.history-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  width: min(380px, 100%);
-  height: 100dvh;
-  background: var(--sy-surface);
-  border-left: 1px solid var(--sy-line);
-  box-shadow: var(--sy-shadow-overlay);
-  z-index: 51;
-  overflow: auto;
-  padding: 16px;
 }
 .veil {
   position: fixed;

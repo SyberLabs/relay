@@ -5,13 +5,13 @@ import {
   type Fact,
 } from './profile.ts';
 
-export type GateStatus = 'hit' | 'miss' | 'unknown';
+type GateStatus = 'hit' | 'miss' | 'unknown';
 export type Gate = {
   text: string;
   status: GateStatus;
   factId: string | null;
 };
-export type FitReason = 'notes' | 'facts' | 'compared';
+type FitReason = 'notes' | 'facts' | 'compared';
 const limit = 20;
 const cue = /\b(must|required|minimum|need to|at least)\b/i;
 const requiredHead =

@@ -19,10 +19,6 @@ export function isFixtureUrl(url) {
   return Boolean(url) && !url.startsWith('chrome') && !isRelayUrl(url);
 }
 
-export function originPattern(url) {
-  return `${new URL(url).origin}/*`;
-}
-
 export function isInstallGrantedOrigin(origin) {
   return (
     origin.startsWith('http://127.0.0.1') ||

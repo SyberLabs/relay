@@ -68,7 +68,7 @@ export async function refuseUntrustedOrigin(
   );
 }
 
-export const JSON_CHAR_LIMIT = 2_000_000;
+const JSON_CHAR_LIMIT = 2_000_000;
 
 export function jsonCharsTooLarge(
   contentLengthHeader: string | null,

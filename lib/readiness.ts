@@ -11,7 +11,7 @@ export type Gate = {
   label: string;
   detail: string;
 };
-export type Readiness = {
+type Readiness = {
   gates: Gate[];
   passed: number;
   ready: boolean;

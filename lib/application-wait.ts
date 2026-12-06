@@ -4,7 +4,7 @@ export const APPLICATION_WAIT_DEFAULT_MS = 40_000;
 export const APPLICATION_WAIT_MAX_MS = 300_000;
 export const APPLICATION_WAIT_MAX_REQUESTS = 126;
 
-export type ApplicationWaitPin = {
+type ApplicationWaitPin = {
   job: string;
   preparation_revision: string | null;
   id: string;
@@ -13,7 +13,7 @@ export type ApplicationWaitPin = {
   wait_ms?: number;
 };
 
-export type ApplicationWaitAuthorized = {
+type ApplicationWaitAuthorized = {
   authorized: true;
   viewer: string;
   job: string;
@@ -23,7 +23,7 @@ export type ApplicationWaitAuthorized = {
   state: 'authorized';
 };
 
-export type ApplicationWaitIo = {
+type ApplicationWaitIo = {
   readWorkspace: (signal: AbortSignal) => Promise<unknown>;
   inspect: (job: string, signal: AbortSignal) => Promise<unknown>;
   arm: (body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>;

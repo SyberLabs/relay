@@ -7,7 +7,7 @@ import {
 } from './editor.ts';
 import type { DraftingPreference } from './drafting-decision.ts';
 
-export type SessionGate = {
+type SessionGate = {
   epoch: number;
   refresh: number;
 };
@@ -18,7 +18,7 @@ export type WorkspaceSession = {
   viewer?: string;
 };
 
-export type WorkspaceReply = {
+type WorkspaceReply = {
   draftingPreference?: DraftingPreference;
   jobs?: JobFields[];
   sources?: unknown[];
@@ -35,10 +35,10 @@ export type ResponseLike = {
   json: () => Promise<unknown>;
 };
 
-export type RefreshStart = { epoch: number; refresh: number };
+type RefreshStart = { epoch: number; refresh: number };
 export type MutationStart = { epoch: number };
 
-export type RefreshOutcome =
+type RefreshOutcome =
   | { type: 'expire' }
   | { type: 'ignore' }
   | { type: 'error'; error: string }
@@ -52,13 +52,13 @@ export type RefreshOutcome =
       draftingPreference?: DraftingPreference;
     };
 
-export type MutationOutcome =
+type MutationOutcome =
   | { type: 'expire' }
   | { type: 'ignore' }
   | { type: 'error'; error: string; status: number }
   | { type: 'ok'; body: WorkspaceReply };
 
-export type ExpiredPrivateWorkspace = {
+type ExpiredPrivateWorkspace = {
   jobs: [];
   sources: [];
   events: [];
@@ -140,7 +140,7 @@ export function bindViewer(
   return true;
 }
 
-export async function readWorkspaceResponse(
+async function readWorkspaceResponse(
   r: ResponseLike,
 ): Promise<
   | { kind: 'expired' }

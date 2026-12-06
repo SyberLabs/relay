@@ -1,4 +1,4 @@
-export const IMPORT_TABS = ['json', 'csv'] as const;
+const IMPORT_TABS = ['json', 'csv'] as const;
 export type ImportTab = (typeof IMPORT_TABS)[number];
 
 export function importTabFromKey(

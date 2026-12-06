@@ -6,7 +6,7 @@ import type {
 } from './agent-runtime.ts';
 import { parseArguments } from './agent-runtime-park.ts';
 
-export type MemoryPhase =
+type MemoryPhase =
   | 'await_read'
   | 'await_answer'
   | 'await_prepare'
@@ -15,7 +15,7 @@ export type MemoryPhase =
   | 'cancelled'
   | 'failed';
 
-export type MemoryState = {
+type MemoryState = {
   job_id: string;
   turn_id: string;
   seq: number;
@@ -64,7 +64,7 @@ function call(
   };
 }
 
-export function parseMemoryState(raw: string, jobId: string): MemoryState {
+function parseMemoryState(raw: string, jobId: string): MemoryState {
   if (!raw) {
     return {
       job_id: jobId,
@@ -158,7 +158,7 @@ function afterRead(
   ]);
 }
 
-export function memoryStart(
+function memoryStart(
   jobId: string,
   providerSessionId: string,
 ): RuntimeSnapshot {
@@ -174,7 +174,7 @@ export function memoryStart(
   ]);
 }
 
-export function memoryReturnToolResult(
+function memoryReturnToolResult(
   state: MemoryState,
   providerSessionId: string,
   result: ToolResultInput,
@@ -220,7 +220,7 @@ export function memoryReturnToolResult(
   return snapshot(state, providerSessionId);
 }
 
-export function memoryCancel(
+function memoryCancel(
   state: MemoryState,
   providerSessionId: string,
 ): RuntimeSnapshot {

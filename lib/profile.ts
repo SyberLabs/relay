@@ -26,10 +26,8 @@ export type DraftRow = {
   profile_version: number;
   batch?: string | null;
 };
-export const factStates = ['Proposed', 'Verified', 'Retired'] as const;
-export const factTags = ['metric', 'role', 'credential', 'detail'] as const;
-export const confidences = ['high', 'low'] as const;
-export const verdicts = ['Logged', 'Reviewed', 'Corrected'] as const;
+const factTags = ['metric', 'role', 'credential', 'detail'] as const;
+const confidences = ['high', 'low'] as const;
 export const limits = {
   batchSize: 12,
   lowConfidence: 3,
@@ -230,7 +228,7 @@ export function editRatio(a: string, b: string): number {
   }
   return previous[y.length] / Math.max(x.length, y.length);
 }
-export function draftEdit(draft: DraftRow): number {
+function draftEdit(draft: DraftRow): number {
   return draft.corrected ? editRatio(draft.body, draft.corrected) : 0;
 }
 function median(values: number[]): number {
@@ -560,18 +558,18 @@ export function validateRule(v: unknown): { rule: string; scope: string } {
   if (scope.length > 40) throw Error('Use a shorter rule scope.');
   return { rule: r.rule.trim(), scope };
 }
-export const refusalReasons = [
+const refusalReasons = [
   'unsupported_claim',
   'unverified_fact',
   'unknown_fact',
 ] as const;
-export const refusalTriggers = [
+const refusalTriggers = [
   'digit',
   'strong_verb',
   'ambiguous_verb',
   'other',
 ] as const;
-export type RefusalSignature = {
+type RefusalSignature = {
   trigger: (typeof refusalTriggers)[number];
   numbers: number;
   words: number;

@@ -135,7 +135,7 @@ export function ShellNav({
   );
 }
 
-export function AppShell({
+function AppShell({
   children,
   current,
   onNavigate,

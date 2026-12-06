@@ -7,18 +7,17 @@ import {
 
 export const AGENT_INPUT_MAX = 32_000;
 export const AGENT_ARGUMENTS_MAX = 16_000;
-export const AGENT_OUTPUT_MAX = 16_000;
 export const AGENT_HTTP_TIMEOUT_MS = 60_000;
 export const AGENT_HTTP_ATTEMPTS = 3;
 export const AGENT_SETTLE_POLLS = 15;
 export const AGENT_SETTLE_DELAY_MS = 2_000;
 export const AGENT_INLINE_STEPS = 8;
-export const HARD_USER_DAY_CENTS = 100;
-export const HARD_GLOBAL_DAY_CENTS = 1_000;
-export const HARD_GLOBAL_MONTH_CENTS = 5_000;
-export const HARD_RESERVE_CENTS = 50;
-export const LIVE_MODEL = 'gpt-6-astra';
-export const MEMORY_MODEL = 'relay-memory';
+const HARD_USER_DAY_CENTS = 100;
+const HARD_GLOBAL_DAY_CENTS = 1_000;
+const HARD_GLOBAL_MONTH_CENTS = 5_000;
+const HARD_RESERVE_CENTS = 50;
+const LIVE_MODEL = 'gpt-6-astra';
+const MEMORY_MODEL = 'relay-memory';
 
 export type AgentRuntimeMode = 'off' | 'memory' | 'live';
 
@@ -34,7 +33,7 @@ export type AgentAdmissionEnv = {
   RELAY_AGENTS_RESERVE_CENTS?: string;
 };
 
-export type AgentAdmission = {
+type AgentAdmission = {
   mode: AgentRuntimeMode;
   provider: AgentRuntimeProvider;
   model: string;
@@ -49,7 +48,7 @@ function lowerCap(raw: string | undefined, hard: number) {
   return Math.min(n, hard);
 }
 
-export function parseAgentMode(env: AgentAdmissionEnv): AgentRuntimeMode {
+function parseAgentMode(env: AgentAdmissionEnv): AgentRuntimeMode {
   const raw = env.RELAY_AGENTS ?? '';
   if (raw === '' || raw === 'off') return 'off';
   if (raw === 'memory') return 'memory';
@@ -57,7 +56,7 @@ export function parseAgentMode(env: AgentAdmissionEnv): AgentRuntimeMode {
   throw new AgentRuntimeRefusal('Invalid agent runtime mode.', 503);
 }
 
-export async function hashedOwner(owner: string) {
+async function hashedOwner(owner: string) {
   const digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(owner),

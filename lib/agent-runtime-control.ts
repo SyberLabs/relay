@@ -43,7 +43,7 @@ import {
 } from './profile.ts';
 import { loadFacts } from './store.ts';
 
-export type AgentControlDeps = {
+type AgentControlDeps = {
   fetch?: typeof fetch;
 };
 

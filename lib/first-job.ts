@@ -1,9 +1,9 @@
 import { jobKey, type SourceRow } from './domain.ts';
 
-export const TITLE_MAX = 500;
-export const NOTES_MAX = 20000;
+const TITLE_MAX = 500;
+const NOTES_MAX = 20000;
 
-export type FirstJobFields = {
+type FirstJobFields = {
   title: string;
   url: string;
   notes: string;
@@ -22,7 +22,7 @@ export type FirstJobRecord = {
   status: string;
 };
 
-export type FirstJobEditorStart = {
+type FirstJobEditorStart = {
   selectedId: string;
   jobId: string;
   session: string;

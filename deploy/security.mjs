@@ -1,6 +1,6 @@
 // Limits are shared by every production route. D1 reservations are atomic;
 // edge limits only shed bursts and are not used for accounting.
-export const COUNTER_SQL = `INSERT INTO security_counters (scope, period, used)
+const COUNTER_SQL = `INSERT INTO security_counters (scope, period, used)
   SELECT ?1, ?2, ?3 WHERE ?3 <= ?4
   ON CONFLICT(scope) DO UPDATE SET period = excluded.period,
     used = CASE WHEN security_counters.period = excluded.period

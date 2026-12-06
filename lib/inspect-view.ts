@@ -20,17 +20,17 @@ export type InspectSnapshot = {
   recorded_receipt?: string | null;
 };
 
-export type InspectPollGate = {
+type InspectPollGate = {
   jobId: string | undefined;
   generation: number;
 };
 
-export type InspectPollStart = {
+type InspectPollStart = {
   jobId: string;
   generation: number;
 };
 
-export type InspectApplyResult =
+type InspectApplyResult =
   | { type: 'ignore' }
   | { type: 'clear' }
   | { type: 'view'; view: InspectSnapshot; viewer: string };

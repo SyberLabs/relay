@@ -1,6 +1,6 @@
 export const OPERATIVE_ACTOR = 'Relay first-party operative';
 
-export function extensionOriginRefusal(origin) {
+function extensionOriginRefusal(origin) {
   if (typeof origin !== 'string' || origin.startsWith('chrome-extension:'))
     return {
       ok: false,

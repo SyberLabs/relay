@@ -39,7 +39,7 @@ export function bumpProfile(db: D1Database, user: string, now: string) {
     )
     .bind(user, now);
 }
-export type JobRow = {
+type JobRow = {
   id: string;
   job_key: string;
   name: string;

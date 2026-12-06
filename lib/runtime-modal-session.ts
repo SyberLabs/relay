@@ -14,7 +14,7 @@ export type RuntimeModalProfile = {
   viewer?: string;
 };
 
-export type RuntimeModalReadOutcome =
+type RuntimeModalReadOutcome =
   | { type: 'skip' }
   | { type: 'expire' }
   | { type: 'ignore' }

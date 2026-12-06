@@ -1,6 +1,6 @@
 import type { RequiredAction, ToolResultInput } from './agent-runtime.ts';
 
-export type ParkKind = 'answer' | 'authorization';
+type ParkKind = 'answer' | 'authorization';
 
 export type ParkedCall = {
   kind: ParkKind;

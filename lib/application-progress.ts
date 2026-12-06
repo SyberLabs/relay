@@ -1,4 +1,4 @@
-export type ApplicationProgress = {
+type ApplicationProgress = {
   action: 'progress';
   id: string;
   version: number;

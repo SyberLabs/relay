@@ -5,10 +5,7 @@ export const AGENT_RUNTIME_CAPABILITIES = [
   'prepare_application',
   'record_progress',
 ] as const;
-export type AgentRuntimeCapability =
-  (typeof AGENT_RUNTIME_CAPABILITIES)[number];
-
-export const AGENT_RUNTIME_STATUSES = [
+const AGENT_RUNTIME_STATUSES = [
   'queued',
   'in_progress',
   'requires_action',

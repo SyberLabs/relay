@@ -30,7 +30,7 @@ export const CONTEXT_PAGE_LINKS = PAGE_LINKS.filter(
   (item) => item.page === 'profile' || item.page === 'advanced',
 );
 
-export type NavLinkPage =
+type NavLinkPage =
   | (typeof PRIMARY_PAGE_LINKS)[number]['page']
   | (typeof PAGE_LINKS)[number]['page'];
 
@@ -44,7 +44,7 @@ export type ShellPage =
   | 'preferences'
   | 'plan';
 
-export function isQueueFilter(value: string): value is QueueFilter {
+function isQueueFilter(value: string): value is QueueFilter {
   return QUEUE_FILTERS.some((item) => item.value === value);
 }
 

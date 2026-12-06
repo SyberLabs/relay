@@ -1,22 +1,6 @@
 import { displayName } from './domain.ts';
 import { isTerminal } from './outcomes.ts';
 
-export type RuntimeJob = {
-  id: string;
-  name: string;
-  status: string;
-  blocker: string;
-  draft: string;
-  accepted_draft: string | null;
-  url?: string | null;
-  company?: string;
-  location?: string;
-  remote?: string;
-  source?: string;
-  comp_min?: number | null;
-  comp_max?: number | null;
-};
-
 export function splitJobName(name: string): { role: string; org: string } {
   const cleaned = displayName(name);
   const parts = cleaned.split(/\s+[—–-]\s+/);
@@ -61,7 +45,7 @@ export function sourceLabel(
   }
 }
 
-export type InspectReadiness = {
+type InspectReadiness = {
   ready: boolean;
   armed: boolean;
   accept_enabled: boolean;
@@ -71,7 +55,7 @@ export type InspectReadiness = {
   recorded_receipt?: string | null;
 } | null;
 
-export type ApplicationReviewKind =
+type ApplicationReviewKind =
   | 'preparing'
   | 'needs_answer'
   | 'draft_only'

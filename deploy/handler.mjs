@@ -3,6 +3,61 @@ import { edgeGuard, usageGuard, bodyGuard, refusal, routePath } from './security
 import { captchaPage } from './captcha.mjs';
 import { drainBoundedBody } from '../lib/request-origin.ts';
 
+const NO_STORE = { 'cache-control': 'no-store' };
+const isRead = (request) => request.method === 'GET' || request.method === 'HEAD';
+// Only known static paths bypass durable usage accounting. An asset miss
+// still passes through the same guard as every page/API, including new routes.
+const isStaticPath = (pathname) =>
+  /^\/(?:_next\/static\/|assets\/)/.test(pathname) || pathname === '/favicon.ico';
+const AUTH_REDIRECTS = new Map([
+  ['/signout-with-chatgpt', '/cdn-cgi/access/logout'],
+  ['/signin-with-chatgpt', '/'],
+  ['/callback', '/'],
+]);
+const READINESS_SQL =
+  'SELECT (SELECT 1 FROM jobs LIMIT 1), (SELECT 1 FROM security_counters LIMIT 1), (SELECT 1 FROM security_clearances LIMIT 1)';
+
+async function readiness(request, env, keyResolver) {
+  try {
+    await authenticatedReadiness(request, env, keyResolver);
+  } catch {
+    return new Response('Unauthorized', { status: 401 });
+  }
+  try {
+    if (!env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET_KEY) throw new Error('Verification unavailable');
+    await env.DB.prepare(READINESS_SQL).all();
+    return Response.json({ status: 'ready', release: env.RELEASE_SHA }, { headers: NO_STORE });
+  } catch {
+    return new Response('Service unavailable', { status: 503, headers: NO_STORE });
+  }
+}
+
+function probe(url, request, env, keyResolver) {
+  if (request.method !== 'GET') return null;
+  if (url.pathname === '/healthz')
+    return Response.json({ status: 'ok', release: env.RELEASE_SHA }, { headers: NO_STORE });
+  if (url.pathname === '/readyz') return readiness(request, env, keyResolver);
+  return null;
+}
+
+async function asset(request, env) {
+  const found = await env.ASSETS.fetch(request);
+  return found.status === 404 ? null : found;
+}
+
+/** Usage quotas, CAPTCHA page and body bounds. Returns a refusal or the bounded request. */
+async function guarded(request, env) {
+  try {
+    const denied = await usageGuard(request, env);
+    if (denied) return denied;
+    if (routePath(request) === '/security/check') return await captchaPage(request, env);
+    return await bodyGuard(request, env);
+  } catch (error) {
+    if (error instanceof URIError) return refusal(400, 'invalid_path', 'Invalid request path.');
+    return refusal(503, 'security_unavailable', 'Service unavailable', 60);
+  }
+}
+
 // The production entry supplies no keyResolver: only the configured Access JWKS is trusted.
 // The local integration fixture supplies a generated public key without adding a runtime bypass.
 export async function handleRequest(request, env, context, app, keyResolver) {
@@ -16,63 +71,21 @@ export async function handleRequest(request, env, context, app, keyResolver) {
   }
   const edgeDenied = await edgeGuard(request, env);
   if (edgeDenied) return deny(edgeDenied);
-  if (url.pathname === '/healthz' && request.method === 'GET') {
-    return Response.json({ status: 'ok', release: env.RELEASE_SHA }, {
-      headers: { 'cache-control': 'no-store' },
-    });
-  }
-  if (url.pathname === '/readyz' && request.method === 'GET') {
-    try {
-      await authenticatedReadiness(request, env, keyResolver);
-    } catch {
-      return new Response('Unauthorized', { status: 401 });
-    }
-    try {
-      if (!env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET_KEY) throw new Error('Verification unavailable');
-      await env.DB.prepare(
-        'SELECT (SELECT 1 FROM jobs LIMIT 1), (SELECT 1 FROM security_counters LIMIT 1), (SELECT 1 FROM security_clearances LIMIT 1)',
-      ).all();
-      return Response.json({ status: 'ready', release: env.RELEASE_SHA }, {
-        headers: { 'cache-control': 'no-store' },
-      });
-    } catch {
-      return new Response('Service unavailable', { status: 503, headers: { 'cache-control': 'no-store' } });
-    }
-  }
+  const probed = probe(url, request, env, keyResolver);
+  if (probed) return probed;
   try {
     request = await authenticatedRequest(request, env, keyResolver);
   } catch {
-    return deny(new Response('Unauthorized', { status: 401, headers: { 'cache-control': 'no-store' } }));
+    return deny(new Response('Unauthorized', { status: 401, headers: NO_STORE }));
   }
-  if (url.pathname === '/signout-with-chatgpt') {
-    return deny(Response.redirect(`${url.origin}/cdn-cgi/access/logout`, 302));
-  }
-  if (url.pathname === '/signin-with-chatgpt' || url.pathname === '/callback') {
-    return deny(Response.redirect(`${url.origin}/`, 302));
-  }
-  // Only known static paths bypass durable usage accounting. An asset miss
-  // still passes through the same guard as every page/API, including new routes.
-  const staticPath = /^\/(?:_next\/static\/|assets\/)/.test(url.pathname) || url.pathname === '/favicon.ico';
-  if ((request.method === 'GET' || request.method === 'HEAD') && staticPath) {
-    const asset = await env.ASSETS.fetch(request);
-    if (asset.status !== 404) return asset;
-  }
-  try {
-    const denied = await usageGuard(request, env);
-    if (denied) return deny(denied);
-    if (routePath(request) === '/security/check') return deny(await captchaPage(request, env));
-    const bounded = await bodyGuard(request, env);
-    if (bounded instanceof Response) return deny(bounded);
-    request = bounded;
-  } catch (error) {
-    if (error instanceof URIError) {
-      return deny(refusal(400, 'invalid_path', 'Invalid request path.'));
-    }
-    return deny(refusal(503, 'security_unavailable', 'Service unavailable', 60));
-  }
-  if ((request.method === 'GET' || request.method === 'HEAD') && !staticPath) {
-    const asset = await env.ASSETS.fetch(request);
-    if (asset.status !== 404) return asset;
-  }
-  return app.fetch(request, env, context);
+  const redirect = AUTH_REDIRECTS.get(url.pathname);
+  if (redirect) return deny(Response.redirect(`${url.origin}${redirect}`, 302));
+  const staticPath = isStaticPath(url.pathname);
+  const staticAsset = isRead(request) && staticPath ? await asset(request, env) : null;
+  if (staticAsset) return staticAsset;
+  const bounded = await guarded(request, env);
+  if (bounded instanceof Response) return deny(bounded);
+  request = bounded;
+  const page = isRead(request) && !staticPath ? await asset(request, env) : null;
+  return page ?? app.fetch(request, env, context);
 }

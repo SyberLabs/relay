@@ -107,89 +107,101 @@ async function reserveBudgets(db, budgets) {
   return null;
 }
 
+function pauseRefusal(env, write) {
+  const paused =
+    env.RELAY_PAUSE === 'all' || (write && env.RELAY_PAUSE === 'writes');
+  if (!paused) return null;
+  return refusal(
+    503,
+    'service_paused',
+    'Relay is temporarily paused. Please try later.',
+    300,
+  );
+}
+
+/** Day/month work budgets as [scope, period, limit, retryAfterSeconds]. */
+function workBudgets(user, now) {
+  const day = Math.floor(now / 86_400_000);
+  const dayRetry = 86_400 - (Math.floor(now / 1000) % 86_400);
+  const date = new Date(now);
+  const monthRetry = Math.ceil(
+    (Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1) - now) / 1000,
+  );
+  return [
+    [`${user}:day`, day, 3_000, dayRetry],
+    ['global:day', day, 100_000, dayRetry],
+    ['global:month', date.toISOString().slice(0, 7), 2_000_000, monthRetry],
+  ];
+}
+
+const charge = (budgets, amount) =>
+  budgets.map(([scope, period, limit, retry]) => [
+    scope,
+    period,
+    amount,
+    limit,
+    retry,
+  ]);
+
+/** Per-minute route limits plus the remaining work charge after admission. */
+function routeBudgets({ user, minute, write, arm, path, work }) {
+  const plan = path === '/api/plan';
+  const budgets = [];
+  if (write && !arm) budgets.push([`${user}:write-minute`, minute, 1, 20, 60]);
+  if (plan) budgets.push([`${user}:plan-minute`, minute, 1, 6, 60]);
+  if (arm) budgets.push([`${user}:arm-minute`, minute, 1, 6, 60]);
+  // Successful mutations/planning reserve nine more work units.
+  if (!arm && (write || plan)) budgets.push(...charge(work, 9));
+  return budgets;
+}
+
+// Human verification is a step-up for sustained writes, not a quota bypass.
+async function verificationRefusal(db, user, now) {
+  const count = await reserve(
+    db,
+    `${user}:challenge-hour`,
+    String(Math.floor(now / 3_600_000)),
+    1,
+    1_000_000,
+  );
+  if (count && count.used <= 20) return null;
+  const clearance = await db
+    .prepare('SELECT expires FROM security_clearances WHERE owner = ?')
+    .bind(user)
+    .first();
+  if (clearance && clearance.expires > now) return null;
+  return refusal(
+    403,
+    'verification_required',
+    'Complete verification at /security/check, then retry your action. Your unsaved work has not been submitted.',
+  );
+}
+
 export async function usageGuard(request, env, now = Date.now()) {
   const user = await principalKey(request);
   const path = routePath(request);
   const write = !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
-  if (env.RELAY_PAUSE === 'all' || (write && env.RELAY_PAUSE === 'writes')) {
-    return refusal(
-      503,
-      'service_paused',
-      'Relay is temporarily paused. Please try later.',
-      300,
-    );
-  }
+  const paused = pauseRefusal(env, write);
+  if (paused) return paused;
   const minute = Math.floor(now / 60_000);
-  const day = Math.floor(now / 86_400_000);
-  const date = new Date(now);
-  const month = date.toISOString().slice(0, 7);
-  const monthRetry = Math.ceil(
-    (Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1) - now) / 1000,
-  );
-  const workBudgets = [
-    [`${user}:day`, day, 3_000, 86_400 - (Math.floor(now / 1000) % 86_400)],
-    ['global:day', day, 100_000, 86_400 - (Math.floor(now / 1000) % 86_400)],
-    ['global:month', month, 2_000_000, monthRetry],
-  ];
+  const work = workBudgets(user, now);
   // Admit even classification work before reading a body. Refusals retain this
-  // minimum charge; successful mutations/planning reserve nine more below.
+  // minimum charge.
   const admission = await reserveBudgets(env.DB, [
     [`${user}:minute`, minute, 1, 120, 60],
-    ...workBudgets.map(([scope, period, limit, retry]) => [
-      scope,
-      period,
-      1,
-      limit,
-      retry,
-    ]),
+    ...charge(work, 1),
   ]);
   if (admission) return admission;
   const arm = await applicationsArm(request, path);
   if (arm instanceof Response) return arm;
-  const mutation = write && !arm;
-  const remainingWork = !arm && (write || path === '/api/plan') ? 9 : 0;
-  const denied = await reserveBudgets(env.DB, [
-    ...(mutation ? [[`${user}:write-minute`, minute, 1, 20, 60]] : []),
-    ...(path === '/api/plan'
-      ? [[`${user}:plan-minute`, minute, 1, 6, 60]]
-      : []),
-    ...(arm ? [[`${user}:arm-minute`, minute, 1, 6, 60]] : []),
-    ...(remainingWork
-      ? workBudgets.map(([scope, period, limit, retry]) => [
-          scope,
-          period,
-          remainingWork,
-          limit,
-          retry,
-        ])
-      : []),
-  ]);
+  const denied = await reserveBudgets(
+    env.DB,
+    routeBudgets({ user, minute, write, arm, path, work }),
+  );
   if (denied) return denied;
-  // Human verification is a step-up for sustained writes, not a quota bypass.
-  if (mutation && path !== '/security/check') {
-    const count = await reserve(
-      env.DB,
-      `${user}:challenge-hour`,
-      String(Math.floor(now / 3_600_000)),
-      1,
-      1_000_000,
-    );
-    if (!count || count.used > 20) {
-      const clearance = await env.DB.prepare(
-        'SELECT expires FROM security_clearances WHERE owner = ?',
-      )
-        .bind(user)
-        .first();
-      if (!clearance || clearance.expires <= now) {
-        return refusal(
-          403,
-          'verification_required',
-          'Complete verification at /security/check, then retry your action. Your unsaved work has not been submitted.',
-        );
-      }
-    }
-  }
-  return null;
+  const mutation = write && !arm;
+  if (!mutation || path === '/security/check') return null;
+  return verificationRefusal(env.DB, user, now);
 }
 
 // Read the actual byte stream before parsing; Content-Length alone is not a limit.

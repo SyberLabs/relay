@@ -29,11 +29,11 @@ async function fixture(page: Page, suffix: string) {
   await enableInspectJob(page, workspace.viewer, job.id);
   const reply = {
     viewer: workspace.viewer,
-    mode: 'memory',
+    mode: 'live',
     session: {
       session_id: `fictional-session-${suffix}`,
       job_id: job.id,
-      provider: 'memory',
+      provider: 'openai',
       status: 'requires_action',
       turn_id: `fictional-turn-${suffix}`,
       park: { kind: 'answer', arguments: { question } },

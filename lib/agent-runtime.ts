@@ -15,8 +15,6 @@ const AGENT_RUNTIME_STATUSES = [
 ] as const;
 export type AgentRuntimeStatus = (typeof AGENT_RUNTIME_STATUSES)[number];
 
-export type AgentRuntimeProvider = 'memory' | 'openai';
-
 export type RequiredAction = {
   type: 'function_call' | 'environment_connection';
   turn_id: string;
@@ -35,7 +33,6 @@ export type ToolResultInput = {
 };
 
 export type RuntimeSnapshot = {
-  provider: AgentRuntimeProvider;
   provider_session_id: string;
   status: AgentRuntimeStatus;
   turn_id: string;

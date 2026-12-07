@@ -25,11 +25,19 @@ import {
   assertAgentsUrl,
   openaiSessionBody,
 } from '../lib/agent-runtime-openai.ts';
-import { createMemoryRuntime } from '../lib/agent-runtime-memory.ts';
+import { createScriptedRuntime } from './fixtures/scripted-agent-runtime.ts';
 import { agentParkCopy } from '../lib/agent-runtime-view.ts';
 
 const now = '2026-09-11T12:00:00.000Z';
-const memoryEnv = { RELAY_AGENTS: 'memory' };
+// Live admission (with a 1-cent turn reservation so caps never bite) plus the
+// scripted runtime injected in place of OpenAI.
+const scriptedEnv = {
+  RELAY_AGENTS: 'live',
+  RELAY_AGENTS_LIVE: '1',
+  OPENAI_API_KEY: 'sk-fictional-key-1234567890',
+  RELAY_AGENTS_RESERVE_CENTS: '1',
+};
+const scripted = { runtime: createScriptedRuntime };
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
@@ -206,7 +214,7 @@ void test('kill switch, pause, and live-without-opt-in never call upstream', asy
         db,
         'alice',
         { job: 'alice-0' },
-        { RELAY_AGENTS: 'memory', RELAY_PAUSE: 'all' },
+        { ...scriptedEnv, RELAY_PAUSE: 'all' },
         now,
         { fetch },
       ),
@@ -220,24 +228,62 @@ void test('kill switch, pause, and live-without-opt-in never call upstream', asy
   db.sqlite.close();
 });
 
-void test('memory mode never fetches even when an API key is present', async () => {
+void test('the retired memory mode is refused without fetching', async () => {
   const db = database();
   await policy(db);
   let fetches = 0;
   const fetch = async () => {
     fetches += 1;
-    return new Response(JSON.stringify({ id: 'agt_x', status: 'idle' }), {
-      headers: { 'content-type': 'application/json' },
-    });
+    return new Response('{}');
   };
-  await startAgentSession(
+  await assert.rejects(
+    () =>
+      startAgentSession(
+        db,
+        'alice',
+        { job: 'alice-0' },
+        { RELAY_AGENTS: 'memory', OPENAI_API_KEY: 'sk-fictional-key-1234567890' },
+        now,
+        { fetch },
+      ),
+    /Invalid agent runtime mode/,
+  );
+  assert.equal(fetches, 0);
+  db.sqlite.close();
+});
+
+void test('a stored session from the retired memory runtime loads and cancels without a provider call', async () => {
+  const db = database();
+  await policy(db);
+  db.sqlite
+    .prepare(
+      `INSERT INTO agent_sessions (id,owner,job_id,provider,provider_session_id,status,capabilities,provider_state,turn_id,created,updated)
+       VALUES ('legacy-1','alice','alice-0','memory','mem_legacy','in_progress','[]','{"phase":"await_read"}','turn_1',?,?)`,
+    )
+    .run(now, now);
+  let fetches = 0;
+  const deps = {
+    fetch: async () => {
+      fetches += 1;
+      return new Response('{}');
+    },
+  };
+  const loaded = await getAgentSession(db, 'alice', 'alice-0', scriptedEnv, now);
+  assert.equal(loaded.session.session_id, 'legacy-1');
+  assert.equal(loaded.session.provider, 'memory');
+  await assert.rejects(
+    () => syncAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, deps),
+    (err) => err.status === 409 && /retired runtime/.test(err.message),
+  );
+  const cancelled = await cancelAgentSession(
     db,
     'alice',
     { job: 'alice-0' },
-    { RELAY_AGENTS: 'memory', OPENAI_API_KEY: 'sk-fictional-key-1234567890' },
+    scriptedEnv,
     now,
-    { fetch },
+    deps,
   );
+  assert.equal(cancelled.status, 'cancelled');
   assert.equal(fetches, 0);
   db.sqlite.close();
 });
@@ -249,28 +295,29 @@ void test('session binds owner and job; other owners cannot read it', async () =
     db,
     'alice',
     { job: 'alice-0' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   assert.equal(started.job_id, 'alice-0');
   assert.equal(started.park?.kind, 'answer');
   assert.equal(started.park?.name, 'relay_request_answer');
   assert.equal(started.begin, false);
   await assert.rejects(
-    () => startAgentSession(db, 'alice', { job: 'bob-0' }, memoryEnv, now),
+    () => startAgentSession(db, 'alice', { job: 'bob-0' }, scriptedEnv, now, scripted),
     (err) => {
       assert.equal(err.status, 404);
       return true;
     },
   );
   await assert.rejects(
-    () => getAgentSession(db, 'bob', 'alice-0', memoryEnv, now),
+    () => getAgentSession(db, 'bob', 'alice-0', scriptedEnv, now, scripted),
     (err) => {
       assert.equal(err.status, 404);
       return true;
     },
   );
-  const again = await getAgentSession(db, 'alice', 'alice-0', memoryEnv, now);
+  const again = await getAgentSession(db, 'alice', 'alice-0', scriptedEnv, now, scripted);
   assert.equal(again.session.session_id, started.session_id);
   assert.equal(again.session.park.turn_id, started.park.turn_id);
   assert.equal(again.session.park.call_id, started.park.call_id);
@@ -284,15 +331,17 @@ void test('disconnect then human answer resumes the same turn and does not verif
     db,
     'alice',
     { job: 'alice-0' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   const recovered = await getAgentSession(
     db,
     'alice',
     'alice-0',
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   assert.equal(recovered.session.park.call_id, started.park.call_id);
   await assert.rejects(
@@ -301,8 +350,9 @@ void test('disconnect then human answer resumes the same turn and does not verif
         db,
         'alice',
         { job: 'alice-0', answer: 'Yes', remember: true },
-        memoryEnv,
+        scriptedEnv,
         now,
+        scripted,
       ),
     /remember:true/i,
   );
@@ -312,8 +362,9 @@ void test('disconnect then human answer resumes the same turn and does not verif
         db,
         'alice',
         { job: 'alice-0', answer: 'Yes', verify: true },
-        memoryEnv,
+        scriptedEnv,
         now,
+        scripted,
       ),
     /cannot verify/i,
   );
@@ -321,8 +372,9 @@ void test('disconnect then human answer resumes the same turn and does not verif
     db,
     'alice',
     { job: 'alice-0', answer: 'Yes, authorized to work in the United States.' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   const fact = db.sqlite
     .prepare(
@@ -341,13 +393,14 @@ void test('disconnect then human answer resumes the same turn and does not verif
 void test('prepare freezes a digest; continue after Accept does not invalidate begin', async () => {
   const db = database();
   await policy(db);
-  await startAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now);
+  await startAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted);
   const parked = await answerAgentSession(
     db,
     'alice',
     { job: 'alice-0', answer: 'Yes, authorized.' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   assert.equal(parked.park?.kind, 'authorization');
   assert.ok(parked.operation_id);
@@ -358,7 +411,7 @@ void test('prepare freezes a digest; continue after Accept does not invalidate b
   assert.equal(op.state, 'proposed');
   assert.equal(op.digest, parked.digest);
   await assert.rejects(
-    () => continueAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now),
+    () => continueAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted),
     /Human acceptance/i,
   );
   assert.equal(begins(db), 0);
@@ -384,8 +437,9 @@ void test('prepare freezes a digest; continue after Accept does not invalidate b
     db,
     'alice',
     { job: 'alice-0' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   const job = db.sqlite
     .prepare("SELECT version,blocker FROM jobs WHERE id='alice-0'")
@@ -438,13 +492,14 @@ void test('prepare freezes a digest; continue after Accept does not invalidate b
 void test('agent progress preserves an existing job blocker', async () => {
   const db = database();
   await policy(db);
-  await startAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now);
+  await startAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted);
   const parked = await answerAgentSession(
     db,
     'alice',
     { job: 'alice-0', answer: 'Yes, authorized.' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   const inspect = await inspectApplication(db, 'alice', 'alice-0', now);
   await armPreparation(
@@ -469,7 +524,7 @@ void test('agent progress preserves an existing job blocker', async () => {
       "UPDATE jobs SET blocker='Waiting on a transcript' WHERE id='alice-0'",
     )
     .run();
-  await continueAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now);
+  await continueAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted);
   const job = db.sqlite
     .prepare("SELECT version,blocker FROM jobs WHERE id='alice-0'")
     .get();
@@ -492,13 +547,14 @@ void test('agent progress preserves an existing job blocker', async () => {
 void test('uncertain prepare does not retry the freeze', async () => {
   const db = database();
   await policy(db);
-  await startAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now);
+  await startAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted);
   const parked = await answerAgentSession(
     db,
     'alice',
     { job: 'alice-0', answer: 'Yes' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   db.sqlite
     .prepare(
@@ -509,7 +565,7 @@ void test('uncertain prepare does not retry the freeze', async () => {
     .prepare('SELECT COUNT(*) c FROM application_operations')
     .get().c;
   await assert.rejects(
-    () => continueAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now),
+    () => continueAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted),
     /waiting|uncertain|Human/i,
   );
   assert.equal(
@@ -520,8 +576,9 @@ void test('uncertain prepare does not retry the freeze', async () => {
     db,
     'alice',
     { job: 'alice-0' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   assert.equal(same.session_id, parked.session_id);
   assert.equal(
@@ -536,7 +593,7 @@ void test('cancel stops the session; park copy names human work', () => {
     {
       session_id: 's',
       job_id: 'alice-0',
-      provider: 'memory',
+      provider: 'openai',
       status: 'requires_action',
       turn_id: 'turn_1',
       park: {
@@ -559,7 +616,7 @@ void test('cancel stops the session; park copy names human work', () => {
     {
       session_id: 's',
       job_id: 'alice-0',
-      provider: 'memory',
+      provider: 'openai',
       status: 'requires_action',
       turn_id: 'turn_1',
       park: {
@@ -600,7 +657,7 @@ void test('cancel stops the session; park copy names human work', () => {
     {
       session_id: 's',
       job_id: 'alice-0',
-      provider: 'memory',
+      provider: 'openai',
       status: 'cancelled',
       turn_id: 'turn_1',
       park: {
@@ -625,13 +682,14 @@ void test('cancel stops the session; park copy names human work', () => {
 void test('cancel is owner-scoped and does not begin', async () => {
   const db = database();
   await policy(db);
-  await startAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now);
+  await startAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted);
   const cancelled = await cancelAgentSession(
     db,
     'alice',
     { job: 'alice-0' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   assert.equal(cancelled.status, 'cancelled');
   assert.equal(begins(db), 0);
@@ -641,13 +699,14 @@ void test('cancel is owner-scoped and does not begin', async () => {
 void test('cancel closes pending prepare; continue and park copy stay cancelled', async () => {
   const db = database();
   await policy(db);
-  await startAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now);
+  await startAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted);
   const parked = await answerAgentSession(
     db,
     'alice',
     { job: 'alice-0', answer: 'Yes, authorized.' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   const inspect = await inspectApplication(db, 'alice', 'alice-0', now);
   await armPreparation(
@@ -671,8 +730,9 @@ void test('cancel closes pending prepare; continue and park copy stay cancelled'
     db,
     'alice',
     { job: 'alice-0' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   assert.equal(cancelled.status, 'cancelled');
   assert.equal(cancelled.park, null);
@@ -686,7 +746,7 @@ void test('cancel closes pending prepare; continue and park copy stay cancelled'
     0,
   );
   await assert.rejects(
-    () => continueAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now),
+    () => continueAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted),
     /cancelled/i,
   );
   assert.equal(begins(db), 0);
@@ -865,7 +925,7 @@ void test('session and tool-call storage caps abort extra inserts', () => {
   const db = database();
   const insertSession = db.sqlite.prepare(
     `INSERT INTO agent_sessions (id,owner,job_id,provider,provider_session_id,status,capabilities,provider_state,turn_id,created,updated)
-     VALUES (?,?,?,'memory',?,'idle','[]','','',?,?)`,
+     VALUES (?,?,?,'openai',?,'idle','[]','','',?,?)`,
   );
   for (let i = 0; i < 50; i++)
     insertSession.run(`s${i}`, 'alice', 'alice-0', `mem-${i}`, now, now);
@@ -890,7 +950,7 @@ void test('one active owner turn is unique; overlapping starts insert once', asy
   const db = database();
   const insertQueued = db.sqlite.prepare(
     `INSERT INTO agent_sessions (id,owner,job_id,provider,provider_session_id,status,capabilities,provider_state,turn_id,created,updated)
-     VALUES (?,?,?,'memory',?,'queued','[]','','',?,?)`,
+     VALUES (?,?,?,'openai',?,'queued','[]','','',?,?)`,
   );
   insertQueued.run('q1', 'alice', 'alice-0', 'mem-q1', now, now);
   assert.throws(
@@ -1070,11 +1130,11 @@ void test('queued start is refused; parked start is idempotent', async () => {
   db.sqlite
     .prepare(
       `INSERT INTO agent_sessions (id,owner,job_id,provider,provider_session_id,status,capabilities,provider_state,turn_id,created,updated)
-       VALUES ('queued-1','alice','alice-0','memory','mem-q','queued','[]','','',?,?)`,
+       VALUES ('queued-1','alice','alice-0','openai','scripted-q','queued','[]','','',?,?)`,
     )
     .run(now, now);
   await assert.rejects(
-    () => startAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now),
+    () => startAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted),
     /already in progress/i,
   );
   db.sqlite
@@ -1086,8 +1146,9 @@ void test('queued start is refused; parked start is idempotent', async () => {
     db,
     'alice',
     { job: 'alice-0' },
-    memoryEnv,
+    scriptedEnv,
     now,
+    scripted,
   );
   assert.equal(parked.session_id, 'queued-1');
   db.sqlite.close();
@@ -1126,8 +1187,8 @@ void test('concurrent starts claim at most one active owner turn', async () => {
     };
   };
   const results = await Promise.allSettled([
-    startAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now),
-    startAgentSession(db, 'alice', { job: 'alice-1' }, memoryEnv, now),
+    startAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted),
+    startAgentSession(db, 'alice', { job: 'alice-1' }, scriptedEnv, now, scripted),
   ]);
   const fulfilled = results.filter((row) => row.status === 'fulfilled');
   const rejected = results.filter((row) => row.status === 'rejected');
@@ -1149,13 +1210,13 @@ void test('concurrent starts claim at most one active owner turn', async () => {
 void test('sync on a parked session does not call OpenAI', async () => {
   const db = database();
   await policy(db);
-  await startAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now);
+  await startAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted);
   let fetches = 0;
   const fetched = await syncAgentSession(
     db,
     'alice',
     { job: 'alice-0' },
-    { RELAY_AGENTS: 'memory', OPENAI_API_KEY: 'sk-fictional-key-1234567890' },
+    scriptedEnv,
     now,
     {
       fetch: async () => {
@@ -1293,24 +1354,26 @@ void test('live environment_connection is refused without connecting a sandbox',
 });
 
 for (const sameJob of [false, true]) {
-  void test(`memory sessions isolate prior tool results for ${sameJob ? 'the same' : 'different'} jobs`, async () => {
+  void test(`scripted sessions isolate prior tool results for ${sameJob ? 'the same' : 'different'} jobs`, async () => {
     const db = database();
     await policy(db);
     const first = await startAgentSession(
       db,
       'alice',
       { job: 'alice-0' },
-      memoryEnv,
+      scriptedEnv,
       now,
+      scripted,
     );
     await answerAgentSession(
       db,
       'alice',
       { job: 'alice-0', answer: 'First fictional answer.' },
-      memoryEnv,
+      scriptedEnv,
       now,
+      scripted,
     );
-    await cancelAgentSession(db, 'alice', { job: 'alice-0' }, memoryEnv, now);
+    await cancelAgentSession(db, 'alice', { job: 'alice-0' }, scriptedEnv, now, scripted);
     const firstCalls = db.sqlite
       .prepare(
         'SELECT * FROM agent_tool_calls WHERE session_id=? ORDER BY call_id',
@@ -1326,8 +1389,9 @@ for (const sameJob of [false, true]) {
       db,
       'alice',
       { job: secondJob },
-      memoryEnv,
+      scriptedEnv,
       later,
+      scripted,
     );
     assert.equal(second.park?.kind, 'answer');
     assert.notEqual(second.session_id, first.session_id);
@@ -1346,8 +1410,9 @@ for (const sameJob of [false, true]) {
       db,
       'alice',
       secondJob,
-      memoryEnv,
+      scriptedEnv,
       later,
+      scripted,
     );
     assert.deepEqual(reloaded.session, second);
     assert.deepEqual(
@@ -1355,8 +1420,9 @@ for (const sameJob of [false, true]) {
         db,
         'alice',
         { job: secondJob },
-        memoryEnv,
+        scriptedEnv,
         later,
+        scripted,
       ),
       second,
     );
@@ -1364,8 +1430,9 @@ for (const sameJob of [false, true]) {
       db,
       'alice',
       { job: secondJob, answer: 'Second fictional answer.' },
-      memoryEnv,
+      scriptedEnv,
       later,
+      scripted,
     );
     assert.equal(answered.park?.kind, 'authorization');
     assert.equal(answered.turn_id, second.turn_id);
@@ -1425,65 +1492,3 @@ for (const sameJob of [false, true]) {
     db.sqlite.close();
   });
 }
-
-void test('memory reload preserves legacy serialized turn and call identities', async () => {
-  const runtime = createMemoryRuntime('alice-0');
-  const fresh = await runtime.start({
-    job_id: 'alice-0',
-    provider_session_id: 'mem_fresh',
-    text: 'Prepare this fictional job.',
-    tools: AGENT_FUNCTION_TOOLS,
-  });
-  assert.deepEqual(await runtime.getState('mem_fresh', ''), fresh);
-  assert.deepEqual(
-    await runtime.getState('mem_fresh', fresh.provider_state),
-    fresh,
-  );
-  const legacy = {
-    job_id: 'alice-0',
-    turn_id: 'turn_1',
-    seq: 1,
-    phase: 'await_read',
-  };
-  const recovered = await runtime.getState(
-    'mem_legacy',
-    JSON.stringify(legacy),
-  );
-  assert.equal(recovered.turn_id, legacy.turn_id);
-  assert.equal(recovered.required_actions[0].turn_id, legacy.turn_id);
-  assert.equal(recovered.required_actions[0].call_id, 'call_1');
-  const parked = await runtime.returnToolResult(
-    'mem_legacy',
-    {
-      turn_id: 'turn_1',
-      call_id: 'call_1',
-      success: true,
-      output: JSON.stringify({
-        url: 'https://employer.example/legacy',
-        facts: [],
-      }),
-    },
-    recovered.provider_state,
-  );
-  assert.equal(parked.turn_id, 'turn_1');
-  assert.deepEqual(
-    await runtime.getState('mem_legacy', parked.provider_state),
-    parked,
-  );
-  const prepared = await runtime.returnToolResult(
-    'mem_legacy',
-    {
-      turn_id: 'turn_1',
-      call_id: 'call_2',
-      success: true,
-      output: JSON.stringify({ answer: 'Legacy fictional answer.' }),
-    },
-    parked.provider_state,
-  );
-  assert.equal(prepared.turn_id, 'turn_1');
-  assert.equal(prepared.required_actions[0].call_id, 'call_3');
-  assert.deepEqual(
-    await runtime.getState('mem_legacy', prepared.provider_state),
-    prepared,
-  );
-});

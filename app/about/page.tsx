@@ -43,8 +43,7 @@ export default function About() {
         <div>
           <b>Bring your assistant</b>
           <p>
-            Import Obsidian or Notion research and exchange draft packets with
-            ChatGPT, Codex, Grok Bot or Claude.
+            Import Obsidian research and exchange draft packets with ChatGPT.
           </p>
         </div>
       </section>
@@ -66,11 +65,8 @@ export default function About() {
       <p>
         A working review workspace, duplicate detection, source history, and
         local command integrations. Obsidian notes can be selected for import,
-        and job snapshots downloaded into your vault. Notion imports are
-        read-only. Claude uses your API credentials. Grok Bot uses a documented
-        file handoff in its VM. ChatGPT uses a prepared prompt and JSON file
-        handoff. Codex supports the same handoff or a local command using your
-        signed-in Codex CLI. Every returned draft requires review.
+        and job snapshots downloaded into your vault. ChatGPT uses a prepared
+        prompt and JSON file handoff. Every returned draft requires review.
       </p>
       <p>
         Relay does not POST the employer form. A human Inspect Accept on a

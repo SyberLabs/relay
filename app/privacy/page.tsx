@@ -52,7 +52,7 @@ export default function Privacy() {
         limits, and optional request observability that must stay content-free.
         Relay pages, including the workspace, serve their fonts from Relay
         itself and do not request Google Fonts. Assistants and vaults you use
-        (ChatGPT, Codex, Claude, Grok Bot, Notion, Obsidian) receive only what
+        (ChatGPT, Claude, Obsidian) receive only what
         you export or run under your own accounts and their policies. Public
         Greenhouse and Lever board pulls fetch job listings, not your profile.
       </p>

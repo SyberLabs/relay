@@ -55,13 +55,6 @@ function ToolsPanel({
             <span className="c">import</span>
           </div>
           <div className="row">
-            <span className="f">Notion</span>
-            <span className="v">
-              Local CLI research import with your credentials.
-            </span>
-            <span className="c">cli</span>
-          </div>
-          <div className="row">
             <span className="f">Obsidian</span>
             <span className="v">
               Notes and version-bound draft files from your vault.

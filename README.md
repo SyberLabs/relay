@@ -29,11 +29,8 @@ Built by [Seth Carlson](https://github.com/sdcarlson) and [Mateo Robles](https:/
 ## Integrations
 
 - **[ChatGPT](integrations/OPENAI.md)**: Prepare a job packet and prompt, then bring a JSON draft back for review.
-- **[Codex](integrations/OPENAI.md)**: The same packet, plus optional local drafting through the signed-in Codex CLI.
 - **[Obsidian](integrations/OBSIDIAN.md)**: Selected research notes, version-bound draft edits, and job-context exports from your vault.
-- **[Notion](integrations/README.md)**: Read-only research import through a local command you run with your own credentials.
-- **[Claude](integrations/README.md)**: Draft preparation from facts you supply through the Claude API, using your own key. The local relay CLI can log drafts against saved, user-confirmed facts with heuristic citation checks.
-- **[Grok Bot](integrations/GROK_BOT.md)**: Validated research and draft file exchange inside the Bot's VM. In a signed-in Relay tab without WebMCP, prefer window.relay; do not export cookies.
+- **[Claude](integrations/README.md)**: The local relay CLI drafts through the Claude API with your own key and logs drafts against saved, user-confirmed facts with heuristic citation checks.
 - **[Chrome operative](extensions/operative/README.md)**: Unpacked MV3 extension that fills a fictional fixture form after Inspect Accept. Not a store listing, Autopilot, or real ATS adapter.
 - **[Tracker CSV](integrations/README.md)**: Map columns, preview rows, and import a local tracker file as research.
 - **[Greenhouse](integrations/README.md)**: Read-only public board pull onto existing job identity. No credentials and no application sending.
@@ -41,21 +38,21 @@ Built by [Seth Carlson](https://github.com/sdcarlson) and [Mateo Robles](https:/
 
 Every returned draft needs human review. User confirmation and heuristic checks do not establish factual truth, qualifications or improved hiring outcomes. Acceptance records approval of exact wording. Integrations use explicit file and command handoffs, browser tools where WebMCP is supported, window.relay in the signed-in tab, or the unpacked first-party Chrome operative for a fictional fixture send; Relay does not POST the employer form, host an MCP connection, or sync accounts in the background. Human Inspect Accept authorizes the waiting operative to submit once after begin execute:true.
 
-ChatGPT uses a prompt and file handoff; Codex also supports a local CLI adapter. This release does not include a hosted ChatGPT app or MCP connection.
+ChatGPT uses a prompt and file handoff. This release does not include a hosted ChatGPT app or MCP connection.
 
-[Integration setup](integrations/README.md) | [ChatGPT and Codex guide](integrations/OPENAI.md) | [Launch copy](LAUNCH.md)
+[Integration setup](integrations/README.md) | [ChatGPT guide](integrations/OPENAI.md) | [Launch copy](LAUNCH.md)
 <!-- relay:public:end -->
 
 ## Why Relay
 
-People already use ChatGPT, Claude, Grok, Notion, and Obsidian to hunt for jobs. The work still falls apart in the gaps: a new chat forgets the last draft, a tracker overwrites a decision, an interview note resets application status.
+People already use ChatGPT, Claude, Obsidian and spreadsheets to hunt for jobs. The work still falls apart in the gaps: a new chat forgets the last draft, a tracker overwrites a decision, an interview note resets application status.
 
 Relay is the record that remembers. **Runtime** (`/`) is the selected-job loop. **Tracker** (`/track`) is the queue and outcomes. Import research as evidence. Review the actual words. Accept a specific draft. Keep follow-ups on submitted jobs without losing what you already did.
 
 - **Research keeps its history.** Matching posting URLs join the existing opportunity; changed source notes remain separate observations. Rediscovery preserves an existing interview or submitted status.
 - **Acceptance belongs to the text.** An imported Ready label does not approve a new draft. Accept it in Relay; changing the accepted text requires another review.
 - **Handoffs belong to a job and version.** Draft packets and editor checks reject stale work instead of silently replacing a newer review.
-- **Bring the tools you already use.** ChatGPT, Codex, Claude, Grok Bot, Notion, Obsidian, a tracker CSV, and public Greenhouse or Lever boards can supply research and drafts. Relay keeps the review record across those handoffs.
+- **Bring the tools you already use.** ChatGPT, Claude (through the Relay CLI), Obsidian, a tracker CSV, and public Greenhouse or Lever boards can supply research and drafts. Relay keeps the review record across those handoffs.
 
 Relay records acceptance on the selected job in Runtime. It does not POST the employer form, verify every claim, or prove which words were submitted to an employer. URL matching cannot identify every repost across different job boards. Applications, facts, and Advanced stay secondary.
 
@@ -85,15 +82,11 @@ Select a job, open **Prepare this job for an assistant**, choose the note purpos
 
 [Complete Obsidian guide](integrations/OBSIDIAN.md)
 
-### ChatGPT and Codex
+### ChatGPT
 
-Choose **Prepare for ChatGPT** or **Prepare for Codex** in **Prepare this job for an assistant**, share the selected prompt, and return the JSON result for review. Codex can also prepare drafts through its signed-in CLI.
+Choose **Prepare for ChatGPT** in **Prepare this job for an assistant**, share the prompt, and return the JSON result for review.
 
 [Complete setup and boundaries](integrations/OPENAI.md)
-
-### GrokCell research templates
-
-The [GrokCell project](https://github.com/sdcarlson/grokcell) publishes the First Principles, Product Ideation, Red Flag, and Garbage Collector templates. They do not connect to Relay or grant access to application records. The [Relay adapter](integrations/GROK_BOT.md) remains the guide for exchanging job research and drafts. See also [context management](context-management/README.md).
 
 ## Candidate facts and advanced batch review
 
@@ -179,13 +172,13 @@ Relay still does not submit applications. There are no write-plane adapters in t
 
 ## Integration boundaries
 
-Connectors are local commands and explicit file import/export. Notion and Claude use your credentials. ChatGPT is a prompt/file handoff; Codex also supports a local CLI adapter; Grok Bot uses a documented command/file adapter. Agents may log and, for a graduated cluster, stage drafts; they cannot accept one. Board pulls read public endpoints only and use no account identity. A recorded submission is your own report of something you did elsewhere and needs a receipt. Citation checks are heuristic and specific to agent draft logging; every returned draft still requires human review. There is no automatic background sync, autonomous hunting, application sending, or LinkedIn messaging. Production deployment and independent user adoption remain separate from this local workflow.
+Connectors are local commands and explicit file import/export. `relay draft` calls Claude with your credentials. ChatGPT is a prompt/file handoff. Agents may log and, for a graduated cluster, stage drafts; they cannot accept one. Board pulls read public endpoints only and use no account identity. A recorded submission is your own report of something you did elsewhere and needs a receipt. Citation checks are heuristic and specific to agent draft logging; every returned draft still requires human review. There is no automatic background sync, autonomous hunting, application sending, or LinkedIn messaging. Production deployment and independent user adoption remain separate from this local workflow.
 
 See [Local assisted browser trial](REVIEW.md#local-assisted-browser-trial) for the earlier `3b1efd7` read-only Notion, hand-transcribed Bot file, and browser acceptance, reload, and reimport evidence, still shown on a read-only reopen at `59ec7ac`.
 
 On `7cfec262`, a later fictional trial copied a Relay packet into the installed Grok Bot and manually pasted the returned JSON into Relay. Paste staged the draft without saving; an explicit save and reload preserved its exact text while the record remained Held and unaccepted. Automatic Bot file transfer and the Bot VM command environment remain unverified.
 
-On `e9e6030`, a later three-record trial imported three distinct Held jobs from historical Notion research through the connected Notion tool (read-only) into isolated local browser storage. Three actual context packets were copied into the installed native Grok Bot; the three observed JSON replies were transcribed by hand and loaded as files. Load staged drafts without persistence; an explicit save and reload preserved the exact text; stale original replies were rejected; a repeat import deduplicated. All three jobs stayed Held with no accepted draft. This is connected Notion read-only plus manually returned installed-Bot JSON, not automatic transfer or the standalone Notion command connector. See [Three-record Notion and native Bot trial](REVIEW.md#three-record-notion-and-native-bot-trial-2026-09-06).
+On `e9e6030`, a later three-record trial imported three distinct Held jobs from historical Notion research through the connected Notion tool (read-only) into isolated local browser storage. Three actual context packets were copied into the installed native Grok Bot; the three observed JSON replies were transcribed by hand and loaded as files. Load staged drafts without persistence; an explicit save and reload preserved the exact text; stale original replies were rejected; a repeat import deduplicated. All three jobs stayed Held with no accepted draft. This is connected Notion read-only plus manually returned installed-Bot JSON, not automatic transfer. The Notion, Claude-file, Grok Bot and Codex file connectors were removed in December 2026; these trials are historical evidence. See [Three-record Notion and native Bot trial](REVIEW.md#three-record-notion-and-native-bot-trial-2026-09-06).
 
 ## Checks
 

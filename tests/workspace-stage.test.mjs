@@ -219,7 +219,7 @@ void test('handoff intro requires a selected job to bind a packet', () => {
   assert.match(handoffIntro(false), /select a job to bind a packet/i);
   assert.doesNotMatch(handoffIntro(false), /this selected job/i);
   for (const text of [handoffIntro(true), handoffIntro(false)]) {
-    assert.match(text, /obsidian, notion or grok bot/i);
+    assert.match(text, /obsidian or a tracker csv/i);
     assert.match(text, /accounts are not connected automatically/i);
     assert.doesNotMatch(text, /connect your tools/i);
   }

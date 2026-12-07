@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import type { RelayToolStatus } from './agent-tools';
-import { assistantPrompt, type Assistant } from '../lib/assistant-handoff';
+import { assistantPrompt } from '../lib/assistant-handoff';
 import { type EditorTarget } from '../lib/editor';
 import { handoffIntro } from '../lib/workspace-stage';
 import {
@@ -120,14 +120,14 @@ export function Connections({
       );
     }
   }
-  function download(assistant?: Assistant) {
+  function download(forChatGPT = false) {
     if (!current) return;
     const packet = { ...selectedJobPacket(current, facts, draft), drafting };
-    if (assistant) {
+    if (forChatGPT) {
       try {
         downloadFile(
-          assistantPrompt(packet, assistant, false, { nextTask, research }),
-          `relay-${assistant}-prompt.md`,
+          assistantPrompt(packet, { nextTask, research }),
+          'relay-chatgpt-prompt.md',
           'text/markdown',
         );
         setNote(
@@ -290,11 +290,11 @@ export function Connections({
         box is not saved or linked to your ledger.
       </p>
       <details>
-        <summary>Continue a task with ChatGPT or Codex</summary>
+        <summary>Continue a task with ChatGPT</summary>
         <p>
-          Add only what this draft needs. These optional details go into Prepare
-          for ChatGPT and Prepare for Codex downloads, not the plain job packet.
-          They are not saved here.
+          Add only what this draft needs. These optional details go into the
+          Prepare for ChatGPT download, not the plain job packet. They are not
+          saved here.
         </p>
         <label className="field">
           What should the assistant draft next?
@@ -360,16 +360,9 @@ export function Connections({
         <button
           className="secondary"
           disabled={!current}
-          onClick={() => download('chatgpt')}
+          onClick={() => download(true)}
         >
           Prepare for ChatGPT
-        </button>
-        <button
-          className="secondary"
-          disabled={!current}
-          onClick={() => download('codex')}
-        >
-          Prepare for Codex
         </button>
         <label className="secondary">
           Load research or draft
@@ -413,11 +406,10 @@ export function Connections({
         </label>
       </div>
       <p>
-        For ChatGPT or Codex, enter facts you have confirmed, download the
-        prepared prompt, and share it with that assistant. Save its JSON
-        response as a .json file and load it here. Codex can also prepare a
-        draft through the local command tool. Returned wording needs review;
-        loading never accepts or sends it.
+        For ChatGPT, enter facts you have confirmed, download the prepared
+        prompt, and share it. Save its JSON response as a .json file and load
+        it here. Returned wording needs review; loading never accepts or sends
+        it.
       </p>
       <label className="field">
         Paste complete relay.draft.v1 JSON

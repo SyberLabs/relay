@@ -44,7 +44,7 @@ Google recommends placing the question after long context and avoiding unnecessa
 
 **Relay proposal.** For research, return dated employer sources, factual findings, and unknowns. Social posts may suggest leads; the assistant must check hiring claims against the actual employer posting before treating them as current requirements. A fresh provider request receives the ordinary handoff, not another provider's continuation object.
 
-**Current implementation limit.** Relay's Grok Bot integration is a command/file adapter. It does not establish access to xAI's API, compaction controls, or the installed Bot's hidden context settings. Use the existing [Bot handoff](../integrations/GROK_BOT.md), validate research/draft output, and retain the exported job/version. Do not advertise API features as configured Bot features.
+**Current implementation limit.** Relay has no Grok Bot adapter (the file adapter was removed in December 2026). Nothing establishes access to xAI's API, compaction controls, or the installed Bot's hidden context settings. Use the ChatGPT packet handoff or browser tools, validate research/draft output, and retain the exported job/version. Do not advertise API features as configured Bot features.
 
 ## Local and open-weight models: identify the exact deployment
 

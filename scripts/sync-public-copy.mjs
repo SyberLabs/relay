@@ -62,7 +62,7 @@ ${copy.boundary}
 
 ${copy.openaiBoundary}
 
-[Integration setup](integrations/README.md) | [ChatGPT and Codex guide](integrations/OPENAI.md) | [Launch copy](LAUNCH.md)`;
+[Integration setup](integrations/README.md) | [ChatGPT guide](integrations/OPENAI.md) | [Launch copy](LAUNCH.md)`;
   if (target === 'organization')
     return `A two-person lab. **[${copy.collaborator}](${copy.collaboratorProfile})** · SyberLabs / RISE. **[${copy.builder}](${copy.builderProfile})** · Relay; systems on RISE and OSAHR.
 
@@ -85,10 +85,10 @@ ${copy.boundary}
 
 </details>
 
-**[Explore RELAY](${copy.repository})** | [ChatGPT and Codex setup](${guide})`;
+**[Explore RELAY](${copy.repository})** | [ChatGPT setup](${guide})`;
   if (target === 'profile')
-    return `- **[${copy.name}](${copy.repository}) - Personal project.** ${copy.summary} ${copy.stage}; drafts require human review and Relay does not POST the employer form. [Integration guides, including ChatGPT and Codex](${guide}).`;
-  return `<p class="relay-release">${escapeHtml(copy.summary)} ${escapeHtml(copy.stage)}. ${escapeHtml(copy.boundary)} <a href="${escapeHtml(guide)}" target="_blank" rel="noopener">ChatGPT and Codex setup &#8599;</a></p>`;
+    return `- **[${copy.name}](${copy.repository}) - Personal project.** ${copy.summary} ${copy.stage}; drafts require human review and Relay does not POST the employer form. [Integration guides, including ChatGPT](${guide}).`;
+  return `<p class="relay-release">${escapeHtml(copy.summary)} ${escapeHtml(copy.stage)}. ${escapeHtml(copy.boundary)} <a href="${escapeHtml(guide)}" target="_blank" rel="noopener">ChatGPT setup &#8599;</a></p>`;
 }
 
 export function replaceBlock(source, content) {

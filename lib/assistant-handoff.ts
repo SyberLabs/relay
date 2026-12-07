@@ -1,7 +1,5 @@
 import { validatePacket } from '../integrations/connectors.mjs';
 
-export type Assistant = 'chatgpt' | 'codex';
-
 function selectedPacket(input: unknown) {
   const packet = validatePacket(input);
   if (
@@ -45,33 +43,25 @@ function selectedPacket(input: unknown) {
   };
 }
 
-export function assistantResult(
-  input: unknown,
-  draft: string,
-  provider: Assistant,
-) {
+export function assistantResult(input: unknown, draft: string) {
   const packet = selectedPacket(input);
-  if (provider !== 'chatgpt' && provider !== 'codex')
-    throw Error('Choose ChatGPT or Codex.');
   if (typeof draft !== 'string' || !draft.trim() || draft.length > 20000)
     throw Error('Draft must contain between 1 and 20,000 characters.');
   return {
     schema: 'relay.draft.v1',
     job: packet.job,
     draft: draft.trim(),
-    provider,
+    provider: 'chatgpt',
     reviewRequired: true,
   };
 }
 
 export function assistantPrompt(
   input: unknown,
-  provider: Assistant,
-  draftOnly = false,
   context: { nextTask?: string; research?: string } = {},
 ) {
   const packet = selectedPacket(input);
-  const result = assistantResult(input, 'REPLACE_WITH_DRAFT_TEXT', provider);
+  const result = assistantResult(input, 'REPLACE_WITH_DRAFT_TEXT');
   const nextTask = context.nextTask ?? '';
   const research = context.research ?? '';
   if (typeof nextTask !== 'string' || nextTask.length > 2000)
@@ -84,7 +74,7 @@ export function assistantPrompt(
     nextTask: nextTask.trim(),
     research: research.trim(),
   };
-  return `# Relay draft handoff for ${provider === 'codex' ? 'Codex' : 'ChatGPT'}
+  return `# Relay draft handoff for ChatGPT
 
 Prepare a short job application or follow-up draft for human review.
 Use only the supplied verified facts. Omit unknown claims; never invent tenure,
@@ -114,6 +104,6 @@ Input:
 ${JSON.stringify({ ...packet, ...(taskContext.nextTask || taskContext.research ? { taskContext } : {}) }, null, 2)}
 
 Required output:
-${JSON.stringify(draftOnly ? { draft: result.draft } : result, null, 2)}
+${JSON.stringify(result, null, 2)}
 `;
 }

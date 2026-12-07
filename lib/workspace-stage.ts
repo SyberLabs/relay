@@ -89,7 +89,7 @@ export function headerAddJobIsPrimary(view: StageView): boolean {
 
 export function handoffIntro(hasSelectedJob: boolean): string {
   if (hasSelectedJob) {
-    return 'Packet and draft files for this selected job. Bring research from Obsidian, Notion or Grok Bot, then review wording prepared with ChatGPT, Codex or Claude. Accounts are not connected automatically.';
+    return 'Packet and draft files for this selected job. Bring research from Obsidian or a tracker CSV, then review wording prepared with ChatGPT or the Relay CLI. Accounts are not connected automatically.';
   }
-  return 'Select a job to bind a packet. Bring research from Obsidian, Notion or Grok Bot, then review wording prepared with ChatGPT, Codex or Claude. Accounts are not connected automatically.';
+  return 'Select a job to bind a packet. Bring research from Obsidian or a tracker CSV, then review wording prepared with ChatGPT or the Relay CLI. Accounts are not connected automatically.';
 }

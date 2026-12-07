@@ -15,7 +15,7 @@ The application has no server-side access to a local Obsidian vault and requires
 ```mermaid
 flowchart LR
   V[Selected Obsidian research notes] --> P[Local Markdown validation]
-  N[Notion or validated research JSON] --> R[Readable research preview]
+  N[Obsidian, tracker CSV or validated research JSON] --> R[Readable research preview]
   P --> R
   R --> M[Preview matches and explicit import]
   M --> O[Owner-scoped jobs and observations]
@@ -57,7 +57,7 @@ Draft imports stage proposed text, without persisting or accepting it. `lib/edit
 
 `app/connections.tsx` owns file selection and downloads. It captures the editor target before asynchronous reads and hands validated research to the preview form or proposed text to the guarded editor callback. `app/workspace-import-dock.tsx` renders readable research and requires a preview of the current import data before enabling its import action. `app/workspace.tsx` composes Runtime; session callbacks live in `app/workspace-runtime.tsx`. The server validates and classifies again at import time. This UI preview gate is not an API authorization mechanism; authenticated callers can invoke the existing validated import endpoint directly.
 
-`integrations/relay.mjs` exposes `obsidian-pull` and `obsidian-draft` alongside existing Notion, Claude and Grok Bot commands. It reads only named input files, writes with exclusive creation, and makes no network calls for Obsidian. Normal YAML values are parsed, not executed. Note content is untrusted evidence and never changes application instructions or grants approval.
+`integrations/relay.mjs` exposes `obsidian-pull`, `obsidian-draft`, `chatgpt-prompt`, `chatgpt-draft` and `board-pull`. It reads only named input files, writes with exclusive creation, and makes no network calls for Obsidian. Normal YAML values are parsed, not executed. Note content is untrusted evidence and never changes application instructions or grants approval.
 
 ## Failure handling and verification
 

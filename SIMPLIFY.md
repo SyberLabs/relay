@@ -94,9 +94,31 @@ Interface changes:
 - **Type-aware lint rules for JS**: these are not run on .mjs/.js files, which are untyped. The next step is `// @ts-check` plus `checkJs` on `deploy/` and `extensions/`.
 - **The lint ratchet**: 134 files, 393 file-rule pairs. See `.oxlintrc.json`.
 
-## Questions for the owner (the only route to 2x)
+## Round 2 (owner-approved cuts, 2026-12-07)
 
-- Are the file connectors in `integrations/relay.mjs` still used? These are Notion, Claude, Grok Bot and Codex, which the file itself says "predate" the API CLI. `connectors.mjs` and `codex.mjs` are 237 lines, plus their commands in `relay.mjs`, docs and tests.
-- Does production need `RELAY_AGENTS=memory`? `lib/agent-runtime-memory.ts` is 276 lines, plus its tests.
-- Are `/advanced/plan`, `/advanced/preferences` and `/advanced/review` still part of the product? Their pages, the plan and preferences APIs, `lib/scoring.ts` and `lib/utility.ts` come to 1,599 lines. `/api/drafts` is also used by the agent tools, so it stays.
-- Several unit tests read `.tsx` and `.ts` source text and match it with regexes. They pin how the code is written, not what it does, and every such test makes refactoring harder. Should they be rewritten as behavior tests?
+The owner answered "Everything listed" to the questions above. Same counting commands as round 1.
+
+| Metric                                   | Round 1 end | Round 2 end | Change            |
+| ---------------------------------------- | ----------- | ----------- | ----------------- |
+| Production code lines (wc -l, incl. CSS) | 27,116      | 24,603      | -2,513 (-9.3%)    |
+| Production files                         | 128         | 115         | -13               |
+| Test lines (`tests/`)                    | 32,364      | 31,312      | -1,052            |
+| Decision points (lizard)                 | 3,340       | 3,018       | -322              |
+| Functions over CC 10                     | 90          | 81          | -9                |
+
+Cumulative against the original baseline (`5bb2d87`): 27,416 → 24,603 production lines (-10.3%, 1.11x). This is still far from 2x: what remains is the product the owner kept.
+
+Cuts (all three archive tags point at `adc66b2`, the commit before the cuts; the session's git proxy refused the tag push with HTTP 403, so run `git push origin archive/relay-file-connectors-2026-12-07 archive/relay-advanced-pages-2026-12-07 archive/relay-memory-runtime-2026-12-07` from a clone that has them, or recreate them with `git tag -a <name> adc66b2`):
+
+- **File connectors** (`archive/relay-file-connectors-2026-12-07`): `notion-pull`, `claude-draft`, `grok-research`, `grok-draft`, `codex-prompt`, `codex-run`, `codex-draft`, `integrations/codex.mjs`, `integrations/GROK_BOT.md`, the **Prepare for Codex** button and the Codex/Notion/Grok public-copy entries. The ChatGPT handoff, Obsidian, board pulls and the `relay` API CLI (including `relay draft` through Claude) stay. Previously exported Codex result files still load.
+- **Advanced pages** (`archive/relay-advanced-pages-2026-12-07`): `/advanced`, `/advanced/review`, `/advanced/preferences`, `/advanced/plan`, `/api/plan`, `/api/preferences`, `lib/scoring.ts`, `lib/utility.ts`, `relay plan`, the gateway's `plan-minute` budget and their CSS. `responseRate` moved to `lib/outcomes.ts`. The `preferences` and `choices` tables are untouched.
+- **In-memory agent mode** (`archive/relay-memory-runtime-2026-12-07`): `RELAY_AGENTS=memory` is refused. The scripted runtime now lives in `tests/fixtures/scripted-agent-runtime.ts` and tests inject it through `deps.runtime`. Stored `memory` sessions still load; continuing one returns 409 and cancelling it is local.
+- **Dead code exposed by the cuts**: `openingGroups`, `samenessPairs`, `factUsage` (batch review only), plus `jobQueueHint`, `runtimeLanes`, `inspectShowsReadyNotArmed` (no product caller).
+
+Removed URLs (all redirect with 307 to `/` through `next.config.mjs`): `/advanced`, `/advanced/*`, `/plan`, `/preferences`, `/review`. Removed APIs (now 404): `/api/plan`, `/api/preferences`.
+
+Source-text tests: those that read the deleted pages went with them. `tests/advanced-routes.test.mjs` now checks the redirect config, the planner throttle tests now exercise the general and arm throttles (same `routePath` normalisation), and the production check exhausts the read throttle. About 30 other test files still match source text with regexes (`runtime-plant.test.mjs` alone has 146 assertions); converting them needs a React render harness and is not done.
+
+Verified on the final commit (Node 24.22.3, pnpm 10.28.0): `pnpm typecheck` pass, `pnpm lint` pass, unit tests 692/693 (the same sandbox-only `ESRCH` failure), `pnpm public-copy:check` pass, `pnpm context:check` pass, `pnpm build` pass, `node scripts/release/prepare.mjs` dry run pass, and the built worker answers `/advanced`, `/advanced/plan`, `/plan`, `/preferences`, `/review` with 307 → `/`. Playwright and the live suites run in CI.
+
+Consequence to know: with the batch review page gone, logged drafts can no longer be reviewed in the browser, so role clusters cannot graduate to automatic staging. `relay status` still reports when a review is due. If that loop matters, it needs a smaller review surface; otherwise the next cut is the review trigger and trust code in `lib/profile.ts` and `/api/drafts`.

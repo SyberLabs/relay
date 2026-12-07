@@ -283,18 +283,13 @@ assert.equal(
   'the accepted draft is stored exactly once',
 );
 
-/* -- status and plan ------------------------------------------------------ */
+/* -- status ------------------------------------------------------ */
 r = relay('status', '--json');
 assert.equal(r.code, EXIT.ok, r.err);
 const status = JSON.parse(r.out);
 assert.ok(status.pending >= 1, 'the logged draft is pending review');
 assert.ok(status.review, 'and review is reported as due');
 assert.equal(status.trust.backend.state, 'Probation');
-
-r = relay('plan', '--json');
-assert.equal(r.code, EXIT.ok, r.err);
-const plan = JSON.parse(r.out);
-assert.ok(plan.spent <= plan.minutes, 'the budget is never overspent');
 
 /* -- outcome: terminal kinds are never a silent side effect ---------------- */
 r = relay('outcome', job.id, 'rejected');

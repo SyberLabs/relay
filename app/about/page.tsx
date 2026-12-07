@@ -81,11 +81,6 @@ export default function About() {
         checks format, job identity and version, not citations or factual
         accuracy. Acceptance records your approval of exact wording.
       </p>
-      <p>
-        <Link href="/advanced">Advanced tools</Link> include experimental
-        preference fitting, planning and agent batch review. They do not predict
-        offers or assess qualifications.
-      </p>
       <div className="actions links">
         <a href="https://github.com/SyberLabs/relay/blob/main/integrations/README.md">
           Integration guide <ArrowUpRight aria-hidden="true" size={16} />

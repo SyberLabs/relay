@@ -13,7 +13,6 @@ import {
   FileText,
   History,
   Inbox,
-  Settings2,
   ShieldCheck,
 } from 'lucide-react';
 import {
@@ -44,7 +43,6 @@ const pageIcons = {
   '/applications': BriefcaseBusiness,
   '/profile': FileText,
   '/track': Activity,
-  '/advanced': Settings2,
 } as const;
 
 function ShellNav({ current }: { current: ShellPage }) {

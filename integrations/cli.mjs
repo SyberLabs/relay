@@ -14,7 +14,7 @@ function api(path, body) {
   return request(path, body, { fetchImpl: io.fetchImpl, session: io.session });
 }
 // Argument parsing, formatting and exit codes. No decisions live here: what
-// counts as a claim, which jobs make the plan and when a cluster graduates all
+// counts as a claim and when a cluster graduates all
 // belong to lib/, where every transport reaches the same answer.
 export function parseArgs(argv) {
   const positional = [],
@@ -46,15 +46,12 @@ export function outcomeBody(job, kind, flags = {}) {
 const out = (line = '') => process.stdout.write(line + '\n');
 const note = (line) => process.stderr.write(line + '\n');
 const json = (value) => out(JSON.stringify(value, null, 2));
-function pct(n) {
-  return (n * 100).toFixed(1) + '%';
-}
 async function jobById(id) {
   const workspace = await api('/api/workspace');
   const job = workspace.jobs.find((j) => j.id === id);
   if (!job)
     throw new RelayError(
-      `No job with id ${id}. Run \`relay plan\` to see ids.`,
+      `No job with id ${id}. Copy the id from the workspace URL (?job=…).`,
       EXIT.refused,
     );
   return job;
@@ -271,29 +268,6 @@ const commands = {
     out(
       `logged · cited ${written.cited.join(', ') || 'nothing'} · confidence ${written.confidence} · trust ${result.trust}`,
     );
-  },
-
-  async plan(_, flags) {
-    const plan = await api('/api/plan');
-    if (flags.json) return json(plan);
-    if (!plan.plan.length) {
-      out(
-        'Nothing selected. No open roles, or every one costs more than the budget.',
-      );
-      throw new RelayError('', EXIT.empty);
-    }
-    out(
-      `${plan.plan.length} applications · ${plan.spent} of ${plan.minutes} minutes · ${plan.calibrated} comparisons answered`,
-    );
-    out('');
-    for (const [i, row] of plan.plan.entries()) {
-      out(`${String(i + 1).padStart(2)}. ${row.name}`);
-      out(
-        `    ${row.tier} · value ${row.u.toFixed(2)} · reply ${pct(row.p)}${row.evidence ? ` from ${row.evidence} sent` : ' (prior)'} · ${row.effort} min`,
-      );
-      out(`    ${row.reason}`);
-      out(`    id ${row.id}`);
-    }
   },
 
   async status(_, flags) {

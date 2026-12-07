@@ -71,95 +71,6 @@ assert.equal(alpha.comp_min, 150000);
 assert.equal(alpha.remote, 'remote');
 assert.equal(alpha.status, 'Held', 'discovery never implies a decision');
 
-/* -- preferences: elicited by choice, fitted, never invented --------------- */
-let prefs = (await call('/api/preferences')).data;
-assert.equal(prefs.answered, 0);
-assert.deepEqual(
-  Object.values(prefs.weights),
-  [0, 0, 0, 0, 0],
-  'no opinion is fabricated before any answer',
-);
-assert.ok(prefs.pair, 'a comparison is offered over the real pool');
-
-// Answer consistently: always prefer the remote job over the onsite one.
-for (let i = 0; i < 6; i++) {
-  const pair = (await call('/api/preferences')).data.pair;
-  if (!pair) break;
-  const aRemote = pair.a.remote === 'remote';
-  const chosen = await call('/api/preferences', {
-    action: 'choose',
-    winner: aRemote ? pair.a.job_key : pair.b.job_key,
-    loser: aRemote ? pair.b.job_key : pair.a.job_key,
-  });
-  assert.equal(chosen.status, 200, JSON.stringify(chosen.data));
-}
-prefs = (await call('/api/preferences')).data;
-assert.ok(prefs.answered >= 3, 'choices were recorded');
-assert.ok(
-  Object.values(prefs.weights).some((w) => w !== 0),
-  'the model has an opinion once it has been told something',
-);
-
-const rejectedSame = await call('/api/preferences', {
-  action: 'choose',
-  winner: alpha.job_key,
-  loser: alpha.job_key,
-});
-assert.equal(rejectedSame.status, 400, 'a job cannot beat itself');
-
-const bravoKey = (await workspaceJob('bravo')).job_key;
-const emptyDelta = await call('/api/preferences', {
-  action: 'choose',
-  winner: alpha.job_key,
-  loser: bravoKey,
-  delta: [],
-});
-assert.equal(emptyDelta.status, 400, JSON.stringify(emptyDelta.data));
-assert.match(emptyDelta.data.error, /comparison vector/);
-const huge = [1e308, 1e308, 1e308, 1e308, 1e308];
-for (let i = 0; i < 4; i++) {
-  const oversized = await call('/api/preferences', {
-    action: 'choose',
-    winner: alpha.job_key,
-    loser: bravoKey,
-    delta: huge,
-  });
-  assert.equal(oversized.status, 400, JSON.stringify(oversized.data));
-  assert.match(oversized.data.error, /comparison vector/);
-}
-const afterEmpty = (await call('/api/preferences')).data;
-assert.equal(
-  afterEmpty.answered,
-  prefs.answered,
-  'client comparison vectors are not stored',
-);
-assert.ok(
-  Object.values(afterEmpty.weights).every((w) => Number.isFinite(w)),
-  'stored weights stay finite',
-);
-
-await call('/api/preferences', { action: 'minutes', minutes: 60 });
-assert.equal((await call('/api/preferences')).data.minutes, 60);
-
-/* -- plan: a portfolio sized to the budget, with reasons ------------------- */
-const plan = (await call('/api/plan')).data;
-assert.equal(plan.minutes, 60);
-assert.ok(plan.plan.length > 0, 'something is selected');
-assert.ok(plan.spent <= 60, 'the attention budget is never overspent');
-assert.ok(
-  plan.plan.every((r) => r.reason && r.reason.length > 10),
-  'every selection carries a reason it can be argued with',
-);
-assert.ok(
-  plan.plan.every((r) => ['reach', 'match', 'floor'].includes(r.tier)),
-  'each row is placed in a probability tier',
-);
-assert.ok(
-  plan.plan.every((r) => r.evidence === 0),
-  'with no outcomes yet, odds are declared as a prior with no evidence',
-);
-assert.ok(plan.expected > 0, 'the expected best offer is reported');
-
 /* -- the citation chain: fact, cited draft, acceptance --------------------- */
 await call('/api/profile', {
   action: 'propose',
@@ -351,13 +262,5 @@ const bravoAccepted = await call('/api/outcomes', {
 assert.equal(bravoAccepted.status, 200, JSON.stringify(bravoAccepted.data));
 assert.equal(bravoAccepted.data.status, 'Accepted');
 assert.equal((await workspaceJob('bravo')).status, 'Accepted');
-
-// A closed job leaves the candidate pool.
-const replanned = (await call('/api/plan')).data;
-assert.ok(
-  !replanned.plan.some((r) => r.id === alpha.id) &&
-    !replanned.rest.some((r) => r.id === alpha.id),
-  'history is not offered as this week’s work',
-);
 
 console.log('Orchestration API checks passed.');

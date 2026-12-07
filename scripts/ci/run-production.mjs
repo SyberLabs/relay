@@ -473,14 +473,15 @@ try {
   await expectStatus(await call(decisionUser, decisionInput), 200, 'decision receipt replay');
   assert.deepEqual(await (await call(decisionUser)).json(), decided, 'Decision replay must not perform work twice');
   const limitedUser = await token('quota-fixture');
-  console.log('Checking concurrent planner throttling.');
-  const planReplies = await Promise.all(Array.from({ length: 15 }, () => fetch(`${base}/api/plan`, {
-    headers: { 'Cf-Access-Jwt-Assertion': limitedUser },
+  console.log('Checking concurrent per-minute throttling.');
+  const throttledUser = await token('throttle-fixture');
+  const readReplies = await Promise.all(Array.from({ length: 125 }, () => fetch(`${base}/api/workspace`, {
+    headers: { 'Cf-Access-Jwt-Assertion': throttledUser },
     signal: AbortSignal.timeout(20_000),
   })));
-  assert.ok(planReplies.every(response => [200, 429].includes(response.status)));
-  assert.ok(planReplies.some(response => response.status === 429), 'Concurrent planner calls must exhaust the D1 throttle');
-  for (const response of planReplies) {
+  assert.ok(readReplies.every(response => [200, 429].includes(response.status)));
+  assert.ok(readReplies.some(response => response.status === 429), 'Concurrent reads must exhaust the D1 per-minute throttle');
+  for (const response of readReplies) {
     if (response.status === 429) assert.ok(Number(response.headers.get('retry-after')) > 0);
     await response.text();
   }

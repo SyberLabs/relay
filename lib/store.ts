@@ -1,5 +1,4 @@
 import type { Fact, Rule, DraftRow } from './profile.ts';
-import type { Posting } from './utility.ts';
 export async function loadFacts(db: D1Database, user: string) {
   const r = await db
     .prepare('SELECT * FROM profile_facts WHERE owner=? ORDER BY created')
@@ -55,36 +54,12 @@ type JobRow = {
   posted: string | null;
   effort: number;
 };
-export function toPosting(job: JobRow): Posting {
-  return {
-    job_key: job.job_key,
-    name: job.name,
-    company: job.company || '',
-    level: job.level || '',
-    remote: job.remote || '',
-    comp_min: job.comp_min,
-    comp_max: job.comp_max,
-    size: job.size || '',
-    posted: job.posted,
-  };
-}
 export async function loadPreferences(db: D1Database, user: string) {
   const row = await db
-    .prepare('SELECT * FROM preferences WHERE owner=?')
+    .prepare('SELECT minutes FROM preferences WHERE owner=?')
     .bind(user)
-    .first<{ weights: string; pairs: number; minutes: number }>();
-  return {
-    weights: row?.weights || '',
-    pairs: row?.pairs ?? 0,
-    minutes: row?.minutes ?? 120,
-  };
-}
-export async function loadChoices(db: D1Database, user: string) {
-  const r = await db
-    .prepare('SELECT * FROM choices WHERE owner=? ORDER BY created')
-    .bind(user)
-    .all<{ winner: string; loser: string; delta: string }>();
-  return r.results;
+    .first<{ minutes: number }>();
+  return { minutes: row?.minutes ?? 120 };
 }
 export async function loadOutcomes(db: D1Database, user: string) {
   const r = await db

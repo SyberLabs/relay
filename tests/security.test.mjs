@@ -75,24 +75,18 @@ void test('migrations apply once; atomic reservations never exceed a shared cap 
   db.sqlite.close();
 });
 
-void test('all routes share user throttles, users stay isolated, and expensive planning has a tighter limit', async () => {
+void test('all routes share user throttles and users stay isolated', async () => {
   const db = database(),
     env = { DB: db };
-  for (let i = 0; i < 6; i++)
-    assert.equal(await usageGuard(request('GET', '/api/plan'), env, now), null);
-  assert.equal(
-    (await usageGuard(request('GET', '/api/plan'), env, now)).status,
-    429,
-  );
-  assert.equal(
-    await usageGuard(request('GET', '/api/plan', 'cloudflare:bob'), env, now),
-    null,
-  );
-  for (let i = 0; i < 113; i++)
+  for (let i = 0; i < 120; i++)
     assert.equal(
-      await usageGuard(request('GET', '/future/route'), env, now),
+      await usageGuard(request('GET', i % 2 ? '/future/route' : '/'), env, now),
       null,
     );
+  assert.equal(
+    await usageGuard(request('GET', '/', 'cloudflare:bob'), env, now),
+    null,
+  );
   assert.equal((await usageGuard(request(), env, now)).status, 429);
   assert.equal(await usageGuard(request(), env, now + 60_000), null);
   db.sqlite.close();
@@ -642,13 +636,12 @@ void test(
   },
 );
 
-void test('successful arm, mutation and planner retain exact work weights after admission', async () => {
+void test('successful arm and mutation retain exact work weights after admission', async () => {
   for (const [method, path, body, weight, specific] of [
     ['POST', '/api/applications', '{"action":"arm"}', 1, 'arm-minute'],
     ['POST', '/api/applications', '{"action":"prepare"}', 10, 'write-minute'],
     ['POST', '/api/agents', '{"action":"start"}', 10, 'write-minute'],
     ['POST', '/api/applications', '{invalid', 10, 'write-minute'],
-    ['GET', '/api/plan', undefined, 10, 'plan-minute'],
   ]) {
     const db = database();
     const req = request(method, path, 'cloudflare:alice', body);
@@ -723,16 +716,23 @@ void test('application arm is presence weight 1 and six per minute, not a mutati
   db.sqlite.close();
 });
 
-void test('encoded and trailing-slash planner routes share the same expensive throttle', async () => {
+void test('encoded and trailing-slash arm routes share the arm throttle', async () => {
   const db = database();
+  const body = '{"action":"arm"}';
+  const arm = (path) => {
+    const req = request('POST', path, 'cloudflare:alice', body);
+    req.headers.set('content-length', String(Buffer.byteLength(body)));
+    return req;
+  };
   for (let i = 0; i < 6; i++)
+    assert.equal(await usageGuard(arm('/api/applications'), { DB: db }, now), null);
+  for (const path of [
+    '/api/applications/',
+    '/api/%61pplications',
+    '/api//applications',
+  ]) {
     assert.equal(
-      await usageGuard(request('GET', '/api/plan'), { DB: db }, now),
-      null,
-    );
-  for (const path of ['/api/plan/', '/api/%70lan', '/api//plan']) {
-    assert.equal(
-      (await usageGuard(request('GET', path), { DB: db }, now)).status,
+      (await usageGuard(arm(path), { DB: db }, now)).status,
       429,
     );
   }

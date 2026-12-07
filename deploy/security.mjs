@@ -144,14 +144,12 @@ const charge = (budgets, amount) =>
   ]);
 
 /** Per-minute route limits plus the remaining work charge after admission. */
-function routeBudgets({ user, minute, write, arm, path, work }) {
-  const plan = path === '/api/plan';
+function routeBudgets({ user, minute, write, arm, work }) {
   const budgets = [];
   if (write && !arm) budgets.push([`${user}:write-minute`, minute, 1, 20, 60]);
-  if (plan) budgets.push([`${user}:plan-minute`, minute, 1, 6, 60]);
   if (arm) budgets.push([`${user}:arm-minute`, minute, 1, 6, 60]);
-  // Successful mutations/planning reserve nine more work units.
-  if (!arm && (write || plan)) budgets.push(...charge(work, 9));
+  // Successful mutations reserve nine more work units.
+  if (write && !arm) budgets.push(...charge(work, 9));
   return budgets;
 }
 
@@ -196,7 +194,7 @@ export async function usageGuard(request, env, now = Date.now()) {
   if (arm instanceof Response) return arm;
   const denied = await reserveBudgets(
     env.DB,
-    routeBudgets({ user, minute, write, arm, path, work }),
+    routeBudgets({ user, minute, write, arm, work }),
   );
   if (denied) return denied;
   const mutation = write && !arm;

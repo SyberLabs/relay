@@ -44,7 +44,7 @@ node integrations/relay.mjs board-pull greenhouse <board> private-data/board.jso
 node integrations/relay.mjs board-pull lever <company> private-data/board.json
 ```
 
-The board identifier is the one in the public URL. Load the output with **Load research or draft**, preview, then import. Postings normalise onto the same job identity as everything else, so a role found on several boards stays one record, and every row arrives Held. Compensation is parsed from the posting text when published and left unknown otherwise; unknown is scored neutrally, never as zero.
+The board identifier is the one in the public URL. Load the output with **Load research or draft**, preview, then import. Postings normalise onto the same job identity as everything else, so a role found on several boards stays one record, and every row arrives Held. Compensation is parsed from the posting text when published and left unknown otherwise.
 
 ## The `relay` command line
 
@@ -52,7 +52,6 @@ The connectors above produce files. These commands talk to a running local Relay
 
 ```sh
 node integrations/relay.mjs login                 # cache a local session
-node integrations/relay.mjs plan                  # this week, with ids and reasons
 node integrations/relay.mjs brief <job_id> --json # facts you may cite + style rules
 node integrations/relay.mjs context <job_id> --json # job, research, saved facts and history
 node integrations/relay.mjs stage <job_id> draft.txt --version <generation-time-version> --blocker= --json
@@ -121,7 +120,7 @@ It can do anything except exercise taste or authorise an irreversible act. It ca
 
 ## Profile, drafts and review
 
-The fact ledger and style card live at `/profile`; experimental batch review is at `/advanced/review`, linked from `/advanced` alongside preferences and planning. `/review`, `/preferences`, and `/plan` redirect under Advanced. Relay processes pasted resume text into proposed lines without calling an external assistant. You confirm facts yourself; the stored `Verified` status records that confirmation, not independent verification.
+The fact ledger and style card live at `/profile`. The experimental Advanced pages (batch review, preferences, planning) were removed in December 2026; `/advanced`, `/advanced/*`, `/review`, `/preferences` and `/plan` redirect to Runtime (`/`). Relay processes pasted resume text into proposed lines without calling an external assistant. You confirm facts yourself; the stored `Verified` status records that confirmation, not independent verification.
 
 A browser exposing WebMCP gives an assistant `relay_read_profile`, `relay_log_draft` and `relay_review_status` alongside the existing workspace tools. Logging requires cited facts to be user-confirmed and unexpired, then checks selected claim patterns using word overlap and numbers pooled across citations. This can miss unsupported claims; passing is not factual verification. Browser draft loading checks format, job identity and version, and workspace saves do not run this citation check. Exact-text acceptance still requires human review. This WebMCP path has not been tested in a Grok Bot session.
 

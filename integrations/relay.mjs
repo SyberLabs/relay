@@ -15,7 +15,6 @@ const apiCommands = new Set([
   'stage',
   'log',
   'draft',
-  'plan',
   'status',
   'outcome',
   'hunt',
@@ -83,7 +82,7 @@ try {
     );
   } else {
     console.log(
-      'Relay integrations\n  login | brief | log | draft | plan | status | outcome   (local API; see integrations/README.md)\n  board-pull <greenhouse|lever> <board> output.json\n  obsidian-pull note.md [another.md ...] output.json\n  obsidian-draft packet.json output.md\n  chatgpt-prompt packet.json output.md\n  chatgpt-draft packet.json draft.txt output.json\nSee integrations/README.md.',
+      'Relay integrations\n  login | brief | log | draft | status | outcome   (local API; see integrations/README.md)\n  board-pull <greenhouse|lever> <board> output.json\n  obsidian-pull note.md [another.md ...] output.json\n  obsidian-draft packet.json output.md\n  chatgpt-prompt packet.json output.md\n  chatgpt-draft packet.json draft.txt output.json\nSee integrations/README.md.',
     );
     if (command && command !== '--help') process.exitCode = 1;
   }

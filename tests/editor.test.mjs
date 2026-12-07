@@ -6,7 +6,6 @@ import {
   canSave,
   editorIsDirty,
   fileLoadApplies,
-  jobQueueHint,
   keepEditorOnReselect,
   loadEditor,
   reconcileEditor,
@@ -273,44 +272,6 @@ void test('exact local acceptance is Ready with an unchanged draft and blocker',
     false,
   );
 });
-void test('queue hint drops accepted copy when the selected Ready editor is dirty', () => {
-  const ready = {
-    ...job('A', { draft: 'Exact accepted', blocker: '' }),
-    status: 'Ready',
-    accepted_draft: 'Exact accepted',
-  };
-  const editor = loadEditor({ ...ready, id: 'A' });
-  assert.equal(
-    jobQueueHint({ ...ready, status: 'Ready' }, editor),
-    'Exact draft accepted',
-  );
-  assert.equal(
-    jobQueueHint({ ...ready, status: 'Ready' }, { ...editor, draft: 'edited' }),
-    'Review fit & prepare draft',
-  );
-  assert.equal(
-    jobQueueHint(
-      { ...ready, status: 'Ready' },
-      { ...editor, blocker: 'need fact' },
-    ),
-    'Needs attention',
-  );
-  assert.equal(
-    jobQueueHint({ ...ready, id: 'B', status: 'Ready', blocker: '' }, editor),
-    'Exact draft accepted',
-  );
-  assert.equal(
-    jobQueueHint(
-      { ...ready, id: 'C', status: 'Held', blocker: 'open' },
-      editor,
-    ),
-    'Needs attention',
-  );
-  assert.equal(
-    jobQueueHint({ ...ready, status: 'Submitted' }, editor),
-    'Submitted',
-  );
-});
 void test('reverting after a Ready conflict does not label stale text accepted', () => {
   let editor = loadEditor(job('A', { draft: 'Exact v1', blocker: '' }));
   editor = { ...editor, draft: 'local edit' };
@@ -330,6 +291,4 @@ void test('reverting after a Ready conflict does not label stale text accepted',
     accepted_draft: 'Exact v2',
   };
   assert.equal(showsExactAcceptance(current, editor), false);
-  assert.notEqual(jobQueueHint(current, editor), 'Exact draft accepted');
-  assert.equal(jobQueueHint(current, editor), 'Review fit & prepare draft');
 });

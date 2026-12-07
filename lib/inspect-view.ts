@@ -35,13 +35,6 @@ type InspectApplyResult =
   | { type: 'clear' }
   | { type: 'view'; view: InspectSnapshot; viewer: string };
 
-const READY_NOT_ARMED_HIDDEN = new Set([
-  'authorized',
-  'executing',
-  'submitted',
-  'uncertain',
-]);
-
 export function createInspectPollGate(): InspectPollGate {
   return { jobId: undefined, generation: 0 };
 }
@@ -93,11 +86,6 @@ export function applyInspectPoll(
   };
 }
 
-export function inspectShowsReadyNotArmed(view: InspectSnapshot | null) {
-  return Boolean(
-    view?.ready && !view.armed && !READY_NOT_ARMED_HIDDEN.has(view.state ?? ''),
-  );
-}
 
 export function inspectShowsAuthorizedWaiting(view: InspectSnapshot | null) {
   return view?.state === 'authorized';

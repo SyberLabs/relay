@@ -243,25 +243,6 @@ export function sentPip(status: string) {
   return 'q';
 }
 
-export function runtimeLanes<
-  T extends { id: string; status: string; blocker: string },
->(
-  jobs: T[],
-  selectedId: string,
-  filter: string,
-): { queue: T[]; sent: T[]; blocked: T[]; core: T | null } {
-  const core = jobs.find((job) => job.id === selectedId) ?? null;
-  const blocked = jobs.filter((job) => isBlockedJob(job));
-  const blockedIds = new Set(blocked.map((job) => job.id));
-  const sent = jobs.filter((job) => isSentJob(job));
-  const sentIds = new Set(sent.map((job) => job.id));
-  const queue = jobs.filter((job) => {
-    if (blockedIds.has(job.id)) return false;
-    if (filter === 'All') return !sentIds.has(job.id);
-    return job.status === filter;
-  });
-  return { queue, sent, blocked, core };
-}
 
 export function jobsMatchingQueue<T extends { status: string }>(
   jobs: T[],

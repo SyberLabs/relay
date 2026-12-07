@@ -117,7 +117,7 @@ test('the workspace workbench shows a full-width queue and review without sendin
   ).toBeVisible();
   await expect(
     page.getByText('Local CLI research import with your credentials.'),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     page.getByText('Notes and version-bound draft files from your vault.'),
   ).toBeVisible();

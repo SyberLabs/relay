@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { resolve } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { releaseConfig } from '../release/config.mjs';
 import { stageDraft } from '../../lib/draft-stage.ts';
@@ -12,8 +9,13 @@ import { verifyApplicationGateway } from './application-fixture.mjs';
 import {
   describeUnexpectedResponse,
   finishProductionServer,
+  freePort,
+  packageBin,
   processSnapshot,
   readBoundedBody,
+  runNode,
+  startServer,
+  waitReady,
 } from './production-diagnostics.mjs';
 
 // Only the test entry supplies a local verification key. The compiled app,
@@ -66,73 +68,18 @@ const env = {
   WRANGLER_WRITE_LOGS: 'false',
 };
 
-async function command(args) {
-  await new Promise((accept, reject) => {
-    const child = spawn(process.execPath, [wrangler, ...args], {
-      cwd: root,
-      env,
-      stdio: 'inherit',
-      windowsHide: true,
-    });
-    child.on('error', reject);
-    child.on('exit', (code) =>
-      code === 0 ? accept() : reject(Error(`Wrangler failed: ${code}`)),
-    );
-  });
-}
-await command([
-  'd1',
-  'migrations',
-  'apply',
-  'DB',
-  '--local',
-  '--config',
-  configPath,
-  '--persist-to',
-  state,
-]);
-const portProbe = createServer();
-await new Promise((accept, reject) => {
-  portProbe.once('error', reject);
-  portProbe.listen(0, '127.0.0.1', accept);
-});
-const port = portProbe.address().port;
-await new Promise((accept, reject) =>
-  portProbe.close((error) => (error ? reject(error) : accept())),
+await runNode(
+  [wrangler, 'd1', 'migrations', 'apply', 'DB', '--local', '--config', configPath, '--persist-to', state],
+  { root, env, label: 'Wrangler failed' },
 );
+const port = await freePort();
 const base = `http://127.0.0.1:${port}`;
 const log = createWriteStream('outputs/ci/production-server.log');
-const server = spawn(
-  process.execPath,
-  [
-    wrangler,
-    'dev',
-    '--local',
-    '--config',
-    configPath,
-    '--persist-to',
-    state,
-    '--ip',
-    '127.0.0.1',
-    '--port',
-    String(port),
-    '--inspector-port',
-    '0',
-  ],
-  {
-    cwd: root,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
-    detached: process.platform !== 'win32',
-  },
+const server = startServer(
+  [wrangler, 'dev', '--local', '--config', configPath, '--persist-to', state,
+    '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0'],
+  { root, env, log },
 );
-server.stdout.pipe(log, { end: false });
-server.stderr.pipe(log, { end: false });
-let startupError;
-server.on('error', (error) => {
-  startupError = error;
-});
 async function expectStatus(response, expected, operation) {
   if (response.status === expected) return response;
   const body = await readBoundedBody(response);
@@ -154,22 +101,11 @@ async function expectStatus(response, expected, operation) {
 }
 
 try {
-  const deadline = Date.now() + 120_000;
-  let ready = false;
-  while (Date.now() < deadline) {
-    if (startupError) throw startupError;
-    if (server.exitCode !== null)
-      throw Error('Built worker exited. See outputs/ci/production-server.log.');
-    try {
-      ready =
-        (await fetch(`${base}/healthz`, { signal: AbortSignal.timeout(2_000) }))
-          .status === 200;
-      if (ready) break;
-    } catch {
-      /* A bounded probe waits for this worker to start. */
-    }
-    await delay(250);
-  }
+  const ready = await waitReady(server, {
+    url: `${base}/healthz`,
+    status: 200,
+    exited: 'Built worker exited. See outputs/ci/production-server.log.',
+  });
   assert.ok(ready, 'Built worker failed to become ready');
   const token = (owner) =>
     new SignJWT({ email: `${owner}@example.com` })
@@ -407,43 +343,11 @@ try {
     200,
     'Service identity may prove readiness only',
   );
-  const playwrightPkg = JSON.parse(
-    await readFile(
-      resolve(root, 'node_modules/@playwright/test/package.json'),
-      'utf8',
-    ),
-  );
-  const playwright = resolve(
+  const playwright = await packageBin(root, '@playwright/test', 'playwright');
+  await runNode([playwright, 'test', 'tests/e2e/isolation.spec.ts'], {
     root,
-    'node_modules/@playwright/test',
-    typeof playwrightPkg.bin === 'string'
-      ? playwrightPkg.bin
-      : playwrightPkg.bin.playwright,
-  );
-  await new Promise((accept, reject) => {
-    const child = spawn(
-      process.execPath,
-      [playwright, 'test', 'tests/e2e/isolation.spec.ts'],
-      {
-        cwd: root,
-        env: {
-          ...env,
-          RELAY_TEST_URL: base,
-          RELAY_OWNER_A_JWT: first,
-          RELAY_OWNER_B_JWT: second,
-        },
-        stdio: 'inherit',
-        windowsHide: true,
-      },
-    );
-    child.on('error', reject);
-    child.on('exit', (code, signal) =>
-      code === 0
-        ? accept()
-        : reject(
-            Error(`Browser two-session isolation failed (${code ?? signal})`),
-          ),
-    );
+    env: { ...env, RELAY_TEST_URL: base, RELAY_OWNER_A_JWT: first, RELAY_OWNER_B_JWT: second },
+    label: 'Browser two-session isolation failed',
   });
   const decisionUser = await token('decision-fixture');
   await expectStatus(await call(decisionUser, { action: 'import', rows: [{

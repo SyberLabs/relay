@@ -122,3 +122,32 @@ Source-text tests: those that read the deleted pages went with them. `tests/adva
 Verified on the final commit (Node 24.22.3, pnpm 10.28.0): `pnpm typecheck` pass, `pnpm lint` pass, unit tests 692/693 (the same sandbox-only `ESRCH` failure), `pnpm public-copy:check` pass, `pnpm context:check` pass, `pnpm build` pass, `node scripts/release/prepare.mjs` dry run pass, and the built worker answers `/advanced`, `/advanced/plan`, `/plan`, `/preferences`, `/review` with 307 → `/`. Playwright and the live suites run in CI.
 
 Consequence to know: with the batch review page gone, logged drafts can no longer be reviewed in the browser, so role clusters cannot graduate to automatic staging. `relay status` still reports when a review is due. If that loop matters, it needs a smaller review surface; otherwise the next cut is the review trigger and trust code in `lib/profile.ts` and `/api/drafts`.
+
+## Round 3 (structure only, 2026-12-08)
+
+Same counting commands. No feature was removed this round.
+
+| Metric                                   | Round 2 end | Round 3 end | Change |
+| ---------------------------------------- | ----------- | ----------- | ------ |
+| Production code lines (wc -l, incl. CSS) | 24,603      | 24,497      | -106   |
+| Production files                         | 115         | 115         | 0      |
+| Test lines (`tests/`)                    | 31,312      | 31,312      | 0      |
+| Decision points (lizard)                 | 3,018       | 3,001       | -17    |
+| Functions over CC 10                     | 81          | 80          | -1     |
+
+Cumulative against the original baseline (`5bb2d87`): 27,416 → 24,497 production lines (-10.6%, 1.12x). 2x is not reachable by collapsing structure: what is left is the product the owner kept in round 2, and the largest remaining duplication is held in place by source-text tests.
+
+- **One set of CI process helpers.** `scripts/ci/run-integration.mjs` and `scripts/ci/run-production.mjs` each had their own free-port probe, package-binary lookup, child-process runner, server start and readiness poll. They now share `freePort`, `packageBin`, `runNode`, `startServer` and `waitReady` in `scripts/ci/production-diagnostics.mjs` (-113 lines across the three files).
+- **`ws` override raised to 8.23.0** (GHSA-37g9-w4hg-h9qr). The required `CI` check failed on `pnpm audit --audit-level high` once the advisory was published; this is a lockfile-only change to the existing override.
+- **Public copy.** `node scripts/sync-public-copy.mjs --target project --check` reports the README block current, and neither it nor `docs/public-copy.json` names Codex, Notion or Grok. The downstream targets (SyberLabs `.github` profile README, `SyberLabs.github.io` `index.html`, `sdcarlson/sdcarlson` README) were read but not edited: none carries the `relay:public` markers the script needs and none names the removed connectors, so they need no change. `docs/PUBLIC-COPY.md` still describes downstream markers that no longer exist there.
+
+Looked at and left alone:
+
+- The JSON body cap in `/api/profile`, `/api/drafts`, `/api/workspace` and `/api/outcomes` (about 5 lines each). `tests/mutation-body-cap.test.mjs` compiles the outcomes route source with injected dependencies, and `tests/readiness.test.mjs` and `tests/import.test.mjs` slice SQL out of the drafts and workspace route source, so a shared reader saves about 15 lines at the cost of rewriting those tests.
+
+Feature candidates (owner decision, not done), production lines:
+
+- Review loop: `clusterTrust`, `trustMap` and `reviewTrigger` in `lib/profile.ts` (about 65 lines) plus their callers in `/api/drafts` and `lib/readiness.ts`. They only fed the batch review page removed in round 2.
+- Board pulls (`pullBoard` in `integrations/connectors.mjs`, 51-line file, plus its `relay` CLI command). Kept in round 2 by owner choice.
+
+Verified on the final commit (Node 24.22.3, pnpm 10.28.0): `pnpm typecheck` pass, `pnpm lint` pass, unit tests 692/693 (the same sandbox-only `ESRCH` failure), `pnpm install --frozen-lockfile` pass, `pnpm audit --audit-level high` no high findings, `pnpm build` pass, `pnpm test:api` pass, `pnpm test:production` pass, `pnpm public-copy:check` pass.

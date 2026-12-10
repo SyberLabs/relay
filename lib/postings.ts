@@ -1,5 +1,4 @@
-const levels = ['junior', 'mid', 'senior', 'staff', 'principal'];
-const sizes = ['startup', 'growth', 'large'];
+import { levels, sizes } from './utility.ts';
 // The read plane is wide, cheap and safe: it only ever reads. Everything it
 // produces is normalised onto the same job identity the workspace already uses,
 // so the same role found on four boards stays one record with four observations.

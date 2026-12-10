@@ -30,7 +30,14 @@ type StageView = {
 };
 
 export function workspaceStage(view: StageView): WorkspaceStage {
-  if (view.page === 'profile') return 'context';
+  if (
+    view.page === 'profile' ||
+    view.page === 'advanced' ||
+    view.page === 'review' ||
+    view.page === 'preferences' ||
+    view.page === 'plan'
+  )
+    return 'context';
   if (view.page === 'track') return 'portfolio';
   if (view.signedOut || view.jobCount === 0) return 'onboarding';
   if (!view.selectedStatus) return 'portfolio';

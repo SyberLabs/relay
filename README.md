@@ -17,6 +17,7 @@ Built by [Seth Carlson](https://github.com/sdcarlson) and [Mateo Robles](https:/
 - Import a tracker CSV through column mapping and a record preview. Imported statuses stay research; existing Relay status and accepted drafts are preserved.
 - A reusable candidate fact ledger: you confirm accuracy. Agent draft logs check selected claim patterns using word and number overlap with cited facts; unsupported claims can still pass.
 - Browser draft loading checks format, job identity and version. It does not check citations or factual accuracy; workspace saves do not run the agent citation check.
+- Advanced tools preserve experimental agent batch review, preference fitting and weekly planning. Planning uses estimated reply rates, not offer probabilities. Staging never accepts or sends a draft.
 - Pull public Greenhouse and Lever boards onto existing job identity. Discovery arrives Held.
 - Record outcomes with a receipt before a submission counts toward reply rates. Ended applications cannot be reopened by import.
 - An existing assistant with local command access can retrieve saved job context and stage its own exact draft for human review without user file transfer. Staging requires the generation-time version and explicit blocker; it does not verify claims or accept wording. Separate citation-checked draft logging and its trust rules remain unchanged. The local CLI cannot accept drafts, confirm facts, or submit applications.
@@ -87,9 +88,9 @@ Choose **Prepare for ChatGPT** in **Prepare this job for an assistant**, share t
 
 [Complete setup and boundaries](integrations/OPENAI.md)
 
-## Candidate facts and draft review
+## Candidate facts and advanced batch review
 
-Add a posting through ordinary fields or import multiple jobs from a tracker CSV. Select a job to prepare a handoff, review the returned wording and accept exact text. Facts, source history and review history remain available as you move between applications. The [pilot reuse comparison](docs/pilot-throughput.md) tests whether that reuse reduces effort; a single-job walkthrough is a usability check, not a product limit.
+Add a posting through ordinary fields or import multiple jobs from a tracker CSV. Select a job to prepare a handoff, review the returned wording and accept exact text. Facts, source history and review history remain available as you move between applications. Experimental batch tools are under **Advanced** (`/advanced`). The [pilot reuse comparison](docs/pilot-throughput.md) tests whether that reuse reduces effort; a single-job walkthrough is a usability check, not a product limit.
 
 The **fact ledger** (`/profile`, **Your facts**) holds claims you confirm yourself. Stored `Verified` means user-confirmed, not independently verified by Relay. Paste resume text to propose candidates; extraction does not save or confirm them. A fact can carry an expiry for information that goes stale. The browser handoff currently uses a separate unsaved facts box; it does not select saved ledger entries.
 
@@ -99,7 +100,7 @@ A writing agent can log drafts through `relay_log_draft`. Cited IDs must identif
 
 Browser draft loading separately checks format, job identity and version. It does not check citations or factual accuracy. Workspace saves do not run the agent draft-log check. Human acceptance records approval of exact wording; changed text needs fresh acceptance.
 
-Logged drafts accumulate for review. The batch review page (`/advanced/review`) was removed in December 2026; `/advanced`, `/advanced/*`, `/review`, `/preferences` and `/plan` now redirect to Runtime (`/`). `relay status` still reports when a review is due.
+Logged drafts accumulate for batch review (`/advanced/review`). A session opens on the first draft in an unseen role cluster, style drift, enough low-confidence drafts, or a full batch. It groups repeated openings, flags near-identical letters and proposes style rules from corrections. Review each claim and correction; batch review is separate from exact-text acceptance in Runtime. `/review` redirects to the same page.
 
 Automatic staging is enabled per role cluster from recent edit sizes. After enough reviewed drafts come back close to unchanged, later drafts can be placed into the matching job record. This measures editing history, not factual accuracy. Staging leaves status untouched and does not set `accepted_draft`; accepting exact text remains a human action. Changed review history or expired facts can return a cluster to batch review.
 
@@ -151,9 +152,13 @@ curl -sS http://127.0.0.1:8787/api/workspace \
 
 The Sites plugin on `pnpm dev` strips caller-supplied `oai-authenticated-user-*` headers and injects the mock user only after the sign-in cookie. Header mock is for the built Worker. Production must use the Access gateway from the delivery foundation.
 
-## Boards and outcome history
+## Advanced planning and outcome history
 
-Outcome history stays on **Tracker** (`/track`). The experimental preference fitting and weekly planning pages (and `/api/preferences`, `/api/plan`, `relay plan`) were removed in December 2026; saved preference and choice rows stay in the database untouched.
+Preferences and weekly planning remain available under **Advanced**. They are experimental aids, with no established qualification assessment or hiring benefit. Outcome history stays on **Tracker** (`/track`).
+
+**Preferences** (`/advanced/preferences`) fit weights from choices between saved postings. Twelve comparisons is the interface's target, not a validated accuracy threshold. With no choices, postings receive the same preference score. `/preferences` redirects here. `/api/preferences` is unchanged.
+
+**The plan** (`/advanced/plan`) uses estimated reply rates, posting age, preference scores and effort estimates in an expected-maximum calculation. Greedy selection adds model score per minute within your budget. A reply is not an offer, so the result is presented as an experimental plan score, not an expected best offer or measured outcome improvement. `/plan` redirects here. The underlying `/api/plan` fields and records are preserved.
 
 **The read plane** pulls public Greenhouse and Lever boards through `board-pull`, normalising onto the same `jobKey` identity the workspace already uses. It reads only, needs no credentials and no account, and every posting arrives Held — discovery never implies a decision.
 

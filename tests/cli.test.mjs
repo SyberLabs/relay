@@ -29,7 +29,7 @@ void test('arguments parse into positionals and flags in every form', () => {
 });
 
 void test('a flag followed by another flag is a boolean, not a value', () => {
-  const { flags } = parseArgs(['status', '--json', '--verbose']);
+  const { flags } = parseArgs(['plan', '--json', '--verbose']);
   assert.equal(flags.json, true);
   assert.equal(flags.verbose, true);
 });
@@ -77,7 +77,7 @@ void test('the CLI refuses to point at anything but a local server', () => {
 void test('an unreachable server is a retryable failure, not a refusal', async () => {
   await assert.rejects(
     () =>
-      request('/api/drafts', undefined, {
+      request('/api/plan', undefined, {
         session: 'x=1',
         fetchImpl: async () => {
           throw new Error('ECONNREFUSED');
@@ -114,7 +114,7 @@ void test('a refusal carries the server message and the refused code', async () 
 void test('a non-JSON body is reported rather than parsed into nonsense', async () => {
   await assert.rejects(
     () =>
-      request('/api/drafts', undefined, {
+      request('/api/plan', undefined, {
         session: 'x=1',
         fetchImpl: async () => ({
           ok: true,
@@ -132,7 +132,7 @@ void test('requests without a session stop before reaching the network', async (
   let called = false;
   await assert.rejects(
     () =>
-      request('/api/drafts', undefined, {
+      request('/api/plan', undefined, {
         session: null,
         fetchImpl: async () => {
           called = true;
@@ -146,14 +146,14 @@ void test('requests without a session stop before reaching the network', async (
 
 void test('the session cookie travels on every request and nothing else does', async () => {
   let seen;
-  await request('/api/drafts', undefined, {
+  await request('/api/plan', undefined, {
     session: '__sites_local_auth=1',
     fetchImpl: async (url, init) => {
       seen = { url, init };
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
     },
   });
-  assert.match(seen.url, /^http:\/\/localhost:3000\/api\/drafts$/);
+  assert.match(seen.url, /^http:\/\/localhost:3000\/api\/plan$/);
   assert.equal(seen.init.headers.cookie, '__sites_local_auth=1');
   assert.equal(seen.init.method, 'GET');
   assert.equal(seen.init.body, undefined);
@@ -185,7 +185,7 @@ function jsonResponse(status, data) {
 void test('request() treats a JSON 401 as auth before using the body', async () => {
   await assert.rejects(
     () =>
-      request('/api/drafts', undefined, {
+      request('/api/plan', undefined, {
         session: 'x=1',
         fetchImpl: async () => jsonResponse(401, { error: 'Unauthorized' }),
       }),
@@ -196,7 +196,7 @@ void test('request() treats a JSON 401 as auth before using the body', async () 
 void test('request() treats a plaintext 401 as auth, not a server parse failure', async () => {
   await assert.rejects(
     () =>
-      request('/api/drafts', undefined, {
+      request('/api/plan', undefined, {
         session: 'x=1',
         fetchImpl: async () => ({
           ok: false,
@@ -214,7 +214,7 @@ void test('plaintext refusal statuses keep exitFor when the body is not JSON', a
   for (const status of [400, 403, 404, 409, 413]) {
     await assert.rejects(
       () =>
-        request('/api/drafts', undefined, {
+        request('/api/plan', undefined, {
           session: 'x=1',
           fetchImpl: async () => new Response('Forbidden', { status }),
         }),
@@ -230,7 +230,7 @@ void test('plaintext refusal statuses keep exitFor when the body is not JSON', a
 void test('a malformed successful body stays a retryable server failure', async () => {
   await assert.rejects(
     () =>
-      request('/api/drafts', undefined, {
+      request('/api/plan', undefined, {
         session: 'x=1',
         fetchImpl: async () => new Response('not json', { status: 200 }),
       }),

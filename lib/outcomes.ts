@@ -138,26 +138,3 @@ export function evidence(
   }
   return out;
 }
-
-// A cold prior of roughly 6% response, updated per cluster by what actually
-// happened. Early p is a prior, not a measurement, so it is reported with the
-// evidence count that produced it and never as a bare number.
-const prior = { alpha: 1, beta: 14 };
-export type ResponseRate = {
-  mean: number;
-  low: number;
-  high: number;
-  sent: number;
-};
-export function responseRate(sent: number, responses: number): ResponseRate {
-  const a = prior.alpha + Math.max(0, responses),
-    b = prior.beta + Math.max(0, sent - responses);
-  const mean = a / (a + b);
-  const sd = Math.sqrt((a * b) / ((a + b) * (a + b) * (a + b + 1)));
-  return {
-    mean,
-    low: Math.max(0, mean - 2 * sd),
-    high: Math.min(1, mean + 2 * sd),
-    sent,
-  };
-}

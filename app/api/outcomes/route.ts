@@ -1,12 +1,8 @@
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { database } from '../../../lib/database';
 import { clusterOf } from '../../../lib/profile';
-import {
-  evidence,
-  responseRate,
-  statusAfter,
-  validateOutcome,
-} from '../../../lib/outcomes';
+import { evidence, statusAfter, validateOutcome } from '../../../lib/outcomes';
+import { responseRate } from '../../../lib/scoring';
 import {
   loadDrafts,
   loadFacts,

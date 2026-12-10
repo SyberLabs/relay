@@ -11,6 +11,7 @@ The product goal is efficient application throughput through reusable context an
 - **Browser return:** `draftFromResult` / `draftFromPastedJson` in `lib/integration-files.ts` check the envelope, bounded text and job key/version, plus provider-dependent ID checks. `lib/editor.ts` protects against a changed editor or session. These do not check citations or truth. The success message retains instructions to reload if the editor changed during loading.
 - **Workspace save and acceptance:** `/api/workspace` uses owner and version checks and `validateEdit`; it does not call the agent draft-log gate. Acceptance records exact wording. Editing requires fresh acceptance under the existing rules. Protected application statuses and import history remain unchanged.
 - **Requirement matches:** `lib/fit.ts` compares selected posting lines with user-confirmed, unexpired facts using word/number overlap. Labels appear under **Posting comparison** and describe matching evidence, not qualifications. They do not pick the job or gate Accept. Inspect `whyPicked` quotes posting research notes.
+- **Advanced planning:** `/api/plan` feeds reply-rate estimates, adjusted for posting age, into `expectedMax`. It has no demonstrated reply-to-offer conversion model. The UI presents an experimental score and suppresses the old offer-assurance reason text; the API's existing fields and calculations remain unchanged.
 
 ## Fictional limitation probes
 

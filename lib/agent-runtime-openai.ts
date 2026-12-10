@@ -124,6 +124,7 @@ function snapshotFromSession(
     required[0]?.turn_id ||
     (typeof session.turn_id === 'string' ? session.turn_id : '');
   return {
+    provider: 'openai',
     provider_session_id: sessionId,
     status,
     turn_id: turn,

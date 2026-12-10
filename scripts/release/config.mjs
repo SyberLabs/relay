@@ -16,7 +16,7 @@ const ENV_RULES = [
   ['RELAY_PAUSE', oneOf(['', 'writes', 'all']), 'Invalid RELAY_PAUSE'],
   [
     'RELAY_AGENTS',
-    oneOf(['', 'off', 'live']),
+    oneOf(['', 'off', 'memory', 'live']),
     'Invalid RELAY_AGENTS',
   ],
 ];
@@ -34,7 +34,9 @@ function agentsRefusal(env) {
   if (live && env.RELAY_AGENTS_LIVE !== '1')
     return 'RELAY_AGENTS=live requires RELAY_AGENTS_LIVE=1';
   const model = env.RELAY_AGENTS_MODEL;
-  if (model && model !== LIVE_MODEL)
+  if (model && ![LIVE_MODEL, 'relay-memory'].includes(model))
+    return 'Invalid RELAY_AGENTS_MODEL';
+  if (live && (model ?? LIVE_MODEL) !== LIVE_MODEL)
     return `Live Agents API allows only ${LIVE_MODEL}`;
   return null;
 }

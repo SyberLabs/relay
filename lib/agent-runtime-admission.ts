@@ -1,5 +1,9 @@
 import { reserve } from '../deploy/security.mjs';
-import { AgentRuntimeRefusal, requireAgent } from './agent-runtime.ts';
+import {
+  AgentRuntimeRefusal,
+  requireAgent,
+  type AgentRuntimeProvider,
+} from './agent-runtime.ts';
 
 export const AGENT_INPUT_MAX = 32_000;
 export const AGENT_ARGUMENTS_MAX = 16_000;
@@ -13,8 +17,9 @@ const HARD_GLOBAL_DAY_CENTS = 1_000;
 const HARD_GLOBAL_MONTH_CENTS = 5_000;
 const HARD_RESERVE_CENTS = 50;
 const LIVE_MODEL = 'gpt-6-astra';
+const MEMORY_MODEL = 'relay-memory';
 
-export type AgentRuntimeMode = 'off' | 'live';
+export type AgentRuntimeMode = 'off' | 'memory' | 'live';
 
 export type AgentAdmissionEnv = {
   RELAY_AGENTS?: string;
@@ -30,6 +35,7 @@ export type AgentAdmissionEnv = {
 
 type AgentAdmission = {
   mode: AgentRuntimeMode;
+  provider: AgentRuntimeProvider;
   model: string;
   apiKey: string;
   reserveCents: number;
@@ -45,6 +51,7 @@ function lowerCap(raw: string | undefined, hard: number) {
 function parseAgentMode(env: AgentAdmissionEnv): AgentRuntimeMode {
   const raw = env.RELAY_AGENTS ?? '';
   if (raw === '' || raw === 'off') return 'off';
+  if (raw === 'memory') return 'memory';
   if (raw === 'live') return 'live';
   throw new AgentRuntimeRefusal('Invalid agent runtime mode.', 503);
 }
@@ -73,6 +80,15 @@ export function admitAgentRuntime(
   if (mode === 'off') {
     throw new AgentRuntimeRefusal('Cognitive runtime is off.', 403);
   }
+  if (mode === 'memory') {
+    return {
+      mode,
+      provider: 'memory',
+      model: MEMORY_MODEL,
+      apiKey: '',
+      reserveCents: 0,
+    };
+  }
   requireAgent(
     env.RELAY_AGENTS_LIVE === '1',
     'Live Agents API is not enabled.',
@@ -84,6 +100,7 @@ export function admitAgentRuntime(
   requireAgent(model === LIVE_MODEL, 'Model is not allowed.', 403);
   return {
     mode,
+    provider: 'openai',
     model,
     apiKey: key,
     reserveCents: lowerCap(env.RELAY_AGENTS_RESERVE_CENTS, HARD_RESERVE_CENTS),

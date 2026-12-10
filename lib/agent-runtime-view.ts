@@ -1,11 +1,14 @@
-import type { AgentRuntimeStatus } from './agent-runtime.ts';
+import type {
+  AgentRuntimeProvider,
+  AgentRuntimeStatus,
+} from './agent-runtime.ts';
 import type { AgentRuntimeMode } from './agent-runtime-admission.ts';
 import type { ParkedCall } from './agent-runtime-park.ts';
 
 export type AgentSessionView = {
   session_id: string;
   job_id: string;
-  provider: string;
+  provider: AgentRuntimeProvider;
   status: AgentRuntimeStatus;
   turn_id: string;
   park: ParkedCall | null;
@@ -73,5 +76,7 @@ export function agentParkCopy(view: AgentSessionView | null, jobName: string) {
 
 export function agentModeCopy(mode: AgentRuntimeMode) {
   if (mode === 'off') return 'Cognitive runtime is off.';
+  if (mode === 'memory')
+    return 'Memory runtime is on. No upstream model calls.';
   return 'Live Agents API is enabled. OpenAI stores session state in the United States without Zero Data Retention.';
 }

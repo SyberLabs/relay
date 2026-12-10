@@ -25,6 +25,7 @@ import {
   reserveLiveTurn,
   type AgentAdmissionEnv,
 } from './agent-runtime-admission.ts';
+import { createMemoryRuntime } from './agent-runtime-memory.ts';
 import { createOpenAIAgentsRuntime } from './agent-runtime-openai.ts';
 import { parkFromAction, parseArguments } from './agent-runtime-park.ts';
 import {
@@ -45,15 +46,13 @@ import { isRecordId } from './guards.ts';
 
 type AgentControlDeps = {
   fetch?: typeof fetch | undefined;
-  /** Test seam: replaces the OpenAI runtime. */
-  runtime?: ((jobId: string) => AgentRuntime) | undefined;
 };
 
 type SessionRow = {
   id: string;
   owner: string;
   job_id: string;
-  provider: string;
+  provider: 'memory' | 'openai';
   provider_session_id: string;
   status: AgentRuntimeStatus;
   capabilities: string;
@@ -113,17 +112,11 @@ function isActiveTurnConflict(error: unknown) {
 
 function runtimeFor(
   env: AgentAdmissionEnv,
-  session: { job_id: string; provider: string },
+  jobId: string,
   deps: AgentControlDeps,
 ): AgentRuntime {
-  // Sessions from the retired in-memory runtime still load and can be cancelled.
-  requireAgent(
-    session.provider === 'openai',
-    'This agent session used a retired runtime. Cancel it and start again.',
-    409,
-  );
   const admission = admitAgentRuntime(env, true);
-  if (deps.runtime) return deps.runtime(session.job_id);
+  if (admission.provider === 'memory') return createMemoryRuntime(jobId);
   return createOpenAIAgentsRuntime({
     apiKey: admission.apiKey,
     model: admission.model,
@@ -815,7 +808,8 @@ export async function startAgentSession(
     return viewFrom(db, existing);
   }
   const id = crypto.randomUUID();
-  const providerSessionId = `pending_${id}`;
+  const providerSessionId =
+    admission.provider === 'memory' ? `mem_${id}` : `pending_${id}`;
   try {
     const claimed = await db
       .prepare(
@@ -829,7 +823,7 @@ export async function startAgentSession(
         id,
         owner,
         jobId,
-        'openai',
+        admission.provider,
         providerSessionId,
         JSON.stringify(DEFAULT_AGENT_CAPABILITIES),
         '',
@@ -861,19 +855,21 @@ export async function startAgentSession(
       .bind(now, owner, id)
       .run();
   };
-  try {
-    await reserveLiveTurn(db, owner, now, env, admission.reserveCents);
-  } catch (error) {
-    await db
-      .prepare(
-        `DELETE FROM agent_sessions WHERE owner=? AND id=? AND status='queued'`,
-      )
-      .bind(owner, id)
-      .run();
-    wrapApp(error);
+  if (admission.provider === 'openai') {
+    try {
+      await reserveLiveTurn(db, owner, now, env, admission.reserveCents);
+    } catch (error) {
+      await db
+        .prepare(
+          `DELETE FROM agent_sessions WHERE owner=? AND id=? AND status='queued'`,
+        )
+        .bind(owner, id)
+        .run();
+      wrapApp(error);
+    }
   }
   const row = await loadSession(db, owner, id);
-  const runtime = runtimeFor(env, row, deps);
+  const runtime = runtimeFor(env, jobId, deps);
   let snap: RuntimeSnapshot;
   try {
     snap = await runtime.start({
@@ -1024,8 +1020,9 @@ export async function answerAgentSession(
     'propose_fact',
     now,
   );
-  const runtime = runtimeFor(env, row, deps);
-  await reserveLiveTurn(db, owner, now, env, admission.reserveCents);
+  const runtime = runtimeFor(env, row.job_id, deps);
+  if (admission.provider === 'openai')
+    await reserveLiveTurn(db, owner, now, env, admission.reserveCents);
   const snap = await runtime.returnToolResult(
     row.provider_session_id,
     {
@@ -1100,8 +1097,9 @@ export async function continueAgentSession(
     'prepare_freeze',
     now,
   );
-  const runtime = runtimeFor(env, row, deps);
-  await reserveLiveTurn(db, owner, now, env, admission.reserveCents);
+  const runtime = runtimeFor(env, row.job_id, deps);
+  if (admission.provider === 'openai')
+    await reserveLiveTurn(db, owner, now, env, admission.reserveCents);
   const snap = await runtime.returnToolResult(
     row.provider_session_id,
     {
@@ -1135,8 +1133,9 @@ export async function syncAgentSession(
   if (isPlaceholderProviderSession(row.provider_session_id)) {
     return viewFrom(db, row);
   }
-  const runtime = runtimeFor(env, row, deps);
-  await reserveLiveTurn(db, owner, now, env, admission.reserveCents);
+  const runtime = runtimeFor(env, row.job_id, deps);
+  if (admission.provider === 'openai')
+    await reserveLiveTurn(db, owner, now, env, admission.reserveCents);
   const snap = await runtime.getState(
     row.provider_session_id,
     row.provider_state,
@@ -1156,15 +1155,13 @@ export async function cancelAgentSession(
   admitAgentRuntime(env, true);
   const row = await loadLatestSession(db, owner, String(input.job || ''));
   requireAgent(row, 'Agent session is unavailable.', 404);
-  if (
-    isPlaceholderProviderSession(row.provider_session_id) ||
-    row.provider !== 'openai'
-  ) {
+  if (isPlaceholderProviderSession(row.provider_session_id)) {
     await closePendingCalls(db, owner, row.id, now);
     await saveSession(
       db,
       row,
       {
+        provider: row.provider,
         provider_session_id: row.provider_session_id,
         status: 'cancelled',
         turn_id: row.turn_id,
@@ -1175,7 +1172,7 @@ export async function cancelAgentSession(
     );
     return viewFrom(db, await loadSession(db, owner, row.id));
   }
-  const runtime = runtimeFor(env, row, deps);
+  const runtime = runtimeFor(env, row.job_id, deps);
   const snap = await runtime.cancel(
     row.provider_session_id,
     row.provider_state,

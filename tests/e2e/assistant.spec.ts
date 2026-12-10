@@ -58,7 +58,7 @@ test('assistant prompts and returned files preserve explicit draft review', asyn
   });
   await editor.fill('Unsaved wording visible to the assistant.');
   await page
-    .getByText('Continue a task with ChatGPT', { exact: true })
+    .getByText('Continue a task with ChatGPT or Codex', { exact: true })
     .click();
   await page
     .getByRole('textbox', { name: 'What should the assistant draft next?' })
@@ -75,12 +75,15 @@ test('assistant prompts and returned files preserve explicit draft review', asyn
     'OTHER_JOB_PRIVATE_RESEARCH',
   );
 
-  // The returned JSON is loaded once by paste and once by file.
-  for (const via of ['paste', 'file']) {
+  for (const assistant of ['ChatGPT', 'Codex']) {
     const pending = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Prepare for ChatGPT' }).click();
+    await page
+      .getByRole('button', { name: `Prepare for ${assistant}` })
+      .click();
     const download = await pending;
-    expect(download.suggestedFilename()).toBe('relay-chatgpt-prompt.md');
+    expect(download.suggestedFilename()).toBe(
+      `relay-${assistant.toLowerCase()}-prompt.md`,
+    );
     const prompt = await readFile((await download.path())!, 'utf8');
     expect(prompt).toContain('Built a fictional inventory service.');
     expect(prompt).toContain('Unsaved wording visible to the assistant.');
@@ -89,8 +92,8 @@ test('assistant prompts and returned files preserve explicit draft review', asyn
     expect(prompt).not.toContain('OTHER_JOB_PRIVATE_RESEARCH');
     const result = JSON.parse(prompt.split('Required output:\n')[1]);
     expect(result.reviewRequired).toBe(true);
-    result.draft = `Fictional wording returned by ${via}.`;
-    if (via === 'paste') {
+    result.draft = `Fictional wording returned by ${assistant}.`;
+    if (assistant === 'ChatGPT') {
       await page
         .getByLabel('Paste complete relay.draft.v1 JSON')
         .fill(JSON.stringify(result));
@@ -121,7 +124,7 @@ test('assistant prompts and returned files preserve explicit draft review', asyn
     expect(original.accepted_draft).toBeNull();
     expect(original.draft).not.toBe(result.draft);
 
-    if (via === 'file') {
+    if (assistant === 'Codex') {
       await page
         .getByRole('button', { name: 'Save draft', exact: true })
         .click();
@@ -168,7 +171,7 @@ test('assistant prompts and returned files preserve explicit draft review', asyn
     .getByRole('textbox', { name: 'Facts to share for this draft' })
     .fill('Facts for the first job only.');
   await page
-    .getByText('Continue a task with ChatGPT', { exact: true })
+    .getByText('Continue a task with ChatGPT or Codex', { exact: true })
     .click();
   await page
     .getByRole('textbox', { name: 'What should the assistant draft next?' })
@@ -179,7 +182,7 @@ test('assistant prompts and returned files preserve explicit draft review', asyn
     page.getByRole('textbox', { name: 'Facts to share for this draft' }),
   ).toHaveValue('');
   await page
-    .getByText('Continue a task with ChatGPT', { exact: true })
+    .getByText('Continue a task with ChatGPT or Codex', { exact: true })
     .click();
   await expect(
     page.getByRole('textbox', {

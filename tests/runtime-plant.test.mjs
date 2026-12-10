@@ -214,6 +214,7 @@ void test('stuck cards select the job without opening a dialog', () => {
 
 void test('tools name Relay connectors instead of job-board OAuth', () => {
   assert.match(modals, /Simplify/);
+  assert.match(modals, /Notion/);
   assert.match(modals, /Obsidian/);
   assert.match(workspace, /setModal\('tools'\)/);
   assert.doesNotMatch(modals, /Reads listings, submits forms/);

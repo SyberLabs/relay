@@ -45,7 +45,6 @@ function packetMatchesStarted(
     job.version !== started.version
   )
     return false;
-  // 'codex' keeps result files exported before that handoff was removed loadable.
   if (['obsidian', 'chatgpt', 'codex'].includes(provider || '')) {
     if (job.id !== started.jobId) return false;
   }

@@ -57,6 +57,7 @@ void test('sync preserves all content outside its block and is idempotent', () =
     assert.ok(next.endsWith(end + suffix));
     assert.equal(replaceBlock(next, content), next);
     assert.match(content, /ChatGPT/);
+    assert.match(content, /Codex/);
   }
 });
 

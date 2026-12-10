@@ -41,7 +41,7 @@ These are Relay design recommendations, informed by the sources, not claims that
 
 ## Existing Relay boundaries
 
-The inspected checkout already documents job/version validation, research history, exact-text acceptance, and command/file handoffs. The current `relay draft` command makes a single Claude request; it does not implement the long-running context strategies described here. Its packet has `schema`, `job`, `facts`, and `draft`; `job.key`, `job.version`, and `job.url` are validated. A nonempty `facts` string is required, but the validator cannot establish its truth. See [connector code](../integrations/connectors.mjs), [integration guide](../integrations/README.md), and [data model](../db/schema.ts).
+The inspected checkout already documents job/version validation, research history, exact-text acceptance, and command/file handoffs. The current Claude connector makes a single draft request; it does not implement the long-running context strategies described here. Its packet has `schema`, `job`, `facts`, and `draft`; `job.key`, `job.version`, and `job.url` are validated. A nonempty `facts` string is required, but the validator cannot establish its truth. See [connector code](../integrations/connectors.mjs), [integration guide](../integrations/README.md), [Grok Bot handoff](../integrations/GROK_BOT.md), and [data model](../db/schema.ts).
 
 The templates in this folder are **manual companion documents, not new import schemas**. Continue using the existing Relay export/import format. Real candidate facts, packets, source snapshots, and evaluation outputs belong in ignored `private-data/`, not this research folder. No applications, messages, or external publication are authorized by these documents.
 

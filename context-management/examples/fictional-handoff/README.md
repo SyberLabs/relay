@@ -16,10 +16,10 @@ The supplied checkpoint refers to the supplied sample paragraph. Update its refe
 From the Relay repository root, with Node 24 and the repository dependencies installed:
 
 ```sh
-node integrations/relay.mjs chatgpt-draft context-management/examples/fictional-handoff/packet.json context-management/examples/fictional-handoff/draft.txt private-data/context-trial/draft-result.json
+node integrations/relay.mjs grok-draft context-management/examples/fictional-handoff/packet.json context-management/examples/fictional-handoff/draft.txt private-data/context-trial/draft-result.json
 ```
 
-The adapter wraps the existing text; it does not call a model or generate a new answer. The output uses the adapter's `chatgpt` provider label, which in this exercise identifies the adapter rather than authorship. (The earlier `grok-draft` adapter recorded in `validation.md` was removed in December 2026.) Use a new output filename on subsequent runs because existing output files are intentionally not overwritten.
+The adapter wraps the existing text; it does not call Grok or generate a new answer. The output uses the adapter's `grok-bot` provider label, which in this exercise identifies the adapter rather than authorship. Use a new output filename on subsequent runs because existing output files are intentionally not overwritten.
 
 The result should retain the original job key, URL, and version and set `reviewRequired: true`. It is only loadable for a matching selected job/version. This fictional identity is not automatically created in a live workspace; do not relabel it to match a real job.
 

@@ -264,7 +264,7 @@ void test('import upsert SQL and observation insert are the workspace statements
     true,
   );
 });
-void test('colon-title research row stores the Greenhouse posting identity', () => {
+void test('colon-title grok row stores the Greenhouse posting identity', () => {
   const db = open();
   try {
     const posting = 'https://boards.greenhouse.io/acme/jobs/1';

@@ -4,11 +4,14 @@ import {
   clusterOf,
   clusterTrust,
   editRatio,
+  factUsage,
   isClaim,
   limits,
+  openingGroups,
   profileBrief,
   proposeRules,
   reviewTrigger,
+  samenessPairs,
   unsupportedClaims,
   usableFact,
   validateDraftLog,
@@ -283,6 +286,42 @@ void test('drift in a graduated cluster triggers before the batch fills', () => 
     draft('odd', { body: 'Totally unrelated wording with nothing shared' }),
   ]);
   assert.equal(trigger.reason, 'Style drift');
+});
+
+void test('a repeated opening groups into one decision', () => {
+  const batch = [
+    draft('a', { body: 'I was excited to see this role posted. More text.' }),
+    draft('b', { body: 'I was excited to see this role posted. Other text.' }),
+    draft('c', { body: 'Your storage work is why I write. Different.' }),
+  ];
+  const groups = openingGroups(batch);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups[0].ids, ['a', 'b']);
+});
+
+void test('near-identical drafts in one batch are flagged', () => {
+  const batch = [
+    draft('a', { body: 'one two three four five six seven eight' }),
+    draft('b', { body: 'one two three four five six seven eight' }),
+    draft('c', { body: 'completely unrelated sentence with other words here' }),
+  ];
+  assert.deepEqual(samenessPairs(batch), [['a', 'b']]);
+});
+
+void test('fact usage rolls a repeated claim into one verification', () => {
+  const facts = [fact('f1', 'Latency work'), fact('f2', 'Team size')];
+  const batch = [
+    draft('a', { cited: 'f1' }),
+    draft('b', { cited: 'f1,f2' }),
+    draft('c', { cited: 'f1' }),
+  ];
+  assert.deepEqual(
+    factUsage(batch, facts).map((u) => [u.fact.id, u.count]),
+    [
+      ['f1', 3],
+      ['f2', 1],
+    ],
+  );
 });
 
 void test('a correction generalises into confirmable style rules', () => {

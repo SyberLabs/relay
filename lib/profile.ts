@@ -34,6 +34,7 @@ export const limits = {
   graduationRuns: 5,
   graduationEdit: 0.15,
   driftEdit: 0.45,
+  samenessEdit: 0.2,
 };
 const stop = new Set(
   `a an the and or but if then than that this these those of in on at to for with from by as is are was were be been being am i my me we our us you your it its their there here have has had do does did not no so such very much many more most own same too also just only about into over under after before between during while which who whom what when where how why can could should would will shall may might must`.split(
@@ -303,6 +304,50 @@ export function opening(body: string, count = 6): string {
   return words(sentences(body)[0] || '')
     .slice(0, count)
     .join(' ');
+}
+// Reviewing twelve documents one by one is the same work as before, batched.
+// Grouping by shared opening turns a repeated habit into a single decision.
+export function openingGroups(
+  batch: DraftRow[],
+): { phrase: string; ids: string[] }[] {
+  const groups = new Map<string, string[]>();
+  for (const d of batch) {
+    const phrase = opening(d.corrected || d.body);
+    if (!phrase) continue;
+    groups.set(phrase, [...(groups.get(phrase) || []), d.id]);
+  }
+  return [...groups]
+    .filter(([, ids]) => ids.length > 1)
+    .map(([phrase, ids]) => ({ phrase, ids }))
+    .sort((a, b) => b.ids.length - a.ids.length);
+}
+// A profile that learns from its own accepted output homogenises. Near-identical
+// letters in one batch are a defect worth blocking on, not a sign of success.
+export function samenessPairs(batch: DraftRow[]): [string, string][] {
+  const out: [string, string][] = [];
+  for (let i = 0; i < batch.length; i++)
+    for (let j = i + 1; j < batch.length; j++)
+      if (
+        editRatio(
+          batch[i].corrected || batch[i].body,
+          batch[j].corrected || batch[j].body,
+        ) <= limits.samenessEdit
+      )
+        out.push([batch[i].id, batch[j].id]);
+  return out;
+}
+export function factUsage(
+  batch: DraftRow[],
+  facts: Fact[],
+): { fact: Fact; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const d of batch)
+    for (const id of d.cited.split(',').filter(Boolean))
+      counts.set(id, (counts.get(id) || 0) + 1);
+  return facts
+    .filter((f) => counts.has(f.id))
+    .map((f) => ({ fact: f, count: counts.get(f.id)! }))
+    .sort((a, b) => b.count - a.count);
 }
 // Most people cannot describe their own voice but recognise a violation at a
 // glance. Style is therefore elicited by correction: the reviewer edits, and

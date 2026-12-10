@@ -96,6 +96,8 @@ Interface changes:
 
 ## Round 2 (owner-approved cuts, 2026-12-07)
 
+> **Taken back out of this PR (owner decision C13, 2026-12-10).** The feature cuts this section describes were reverted on this branch, so relay#239 now carries only the behaviour-preserving refactor. The file connectors, the Advanced pages with `/api/plan` and `/api/preferences`, `relay plan`, the in-memory agent mode, the review grouping helpers, their CSS and their tests are back, and the 307 redirects are gone. The cuts stay in this branch's history for a later PR: `ad26bc0` (file connectors), `ff2e32c` (Advanced pages and preferences), `b50a6ba` (in-memory agent mode), `aab81d9` (dead code exposed by the cuts), with their test and CI follow-ups `7523c11` and `034da8d`; `adc66b2` is the commit before them. Still removed: `jobQueueHint`, `runtimeLanes` and `inspectShowsReadyNotArmed`, which had no product caller on `main` either. The counts in this section and in round 3 were measured with the cuts in place and are not current, and round 3's note that the public copy names no Codex, Notion or Grok no longer holds: the README block and `docs/public-copy.json` name them again, as on `main`.
+
 The owner answered "Everything listed" to the questions above. Same counting commands as round 1.
 
 | Metric                                   | Round 1 end | Round 2 end | Change            |

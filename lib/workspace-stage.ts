@@ -1,15 +1,15 @@
 import type { ShellPage } from './nav.ts';
 import { isTerminal } from './outcomes.ts';
 
-export const WORKSPACE_STAGES = [
+const WORKSPACE_STAGES = [
   'onboarding',
   'context',
   'job_loop',
   'portfolio',
 ] as const;
-export type WorkspaceStage = (typeof WORKSPACE_STAGES)[number];
+type WorkspaceStage = (typeof WORKSPACE_STAGES)[number];
 
-export const PRIMARY_ACTIONS = [
+const PRIMARY_ACTIONS = [
   'sign_in',
   'add_job',
   'select_job',
@@ -18,9 +18,9 @@ export const PRIMARY_ACTIONS = [
   'save_active',
   'record_ended',
 ] as const;
-export type PrimaryAction = (typeof PRIMARY_ACTIONS)[number];
+type PrimaryAction = (typeof PRIMARY_ACTIONS)[number];
 
-export type StageView = {
+type StageView = {
   page: ShellPage;
   signedOut: boolean;
   jobCount: number;

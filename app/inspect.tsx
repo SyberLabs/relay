@@ -100,7 +100,7 @@ export function inspectSendControl({
   );
 }
 
-export function inspectMarkup({
+function inspectMarkup({
   view,
   busy,
   error,

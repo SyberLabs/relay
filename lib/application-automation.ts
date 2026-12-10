@@ -169,7 +169,7 @@ export async function validateManifest(
 }
 // Unknown questions require review. This allowlist does not verify truth: the
 // agent still must use confirmed facts and pause on missing information.
-export function requiresReview(manifest: SubmissionManifest) {
+function requiresReview(manifest: SubmissionManifest) {
   const ordinary =
     /^(full name|first name|last name|email|phone|city|location|linkedin|github|website|portfolio|resume|cover letter)$/i;
   return manifest.fields.some((f) => !ordinary.test(f.label));

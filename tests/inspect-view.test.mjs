@@ -7,7 +7,6 @@ import {
   inspectOperativeStatus,
   inspectShowsAuthorizedWaiting,
   inspectShowsExecuting,
-  inspectShowsReadyNotArmed,
   inspectShowsSubmitted,
   inspectShowsUncertain,
   inspectRecordedReceipt,
@@ -138,39 +137,6 @@ void test('matching job poll applies the snapshot', () => {
   assert.equal(applied.viewer, 'owner-a');
 });
 
-void test('authorized waiting wins over ready-not-armed copy', () => {
-  const view = snapshot('job-a', {
-    ready: true,
-    armed: false,
-    state: 'authorized',
-    accept_enabled: false,
-  });
-  assert.equal(inspectShowsReadyNotArmed(view), false);
-  assert.equal(inspectShowsAuthorizedWaiting(view), true);
-});
-
-void test('ready not armed shows only when the operative left before authorize', () => {
-  const view = snapshot('job-a', {
-    ready: true,
-    armed: false,
-    state: 'proposed',
-    accept_enabled: false,
-  });
-  assert.equal(inspectShowsReadyNotArmed(view), true);
-  assert.equal(inspectShowsAuthorizedWaiting(view), false);
-});
-
-void test('submitted hides ready-not-armed and authorized-waiting copy', () => {
-  const view = snapshot('job-a', {
-    ready: true,
-    armed: false,
-    state: 'submitted',
-    accept_enabled: false,
-  });
-  assert.equal(inspectShowsReadyNotArmed(view), false);
-  assert.equal(inspectShowsAuthorizedWaiting(view), false);
-});
-
 void test('authorized waiting is only authorized, not executing or uncertain', () => {
   const authorized = snapshot('job-a', {
     ready: true,
@@ -193,23 +159,19 @@ void test('authorized waiting is only authorized, not executing or uncertain', (
   assert.equal(inspectShowsAuthorizedWaiting(authorized), true);
   assert.equal(inspectShowsAuthorizedWaiting(executing), false);
   assert.equal(inspectShowsAuthorizedWaiting(uncertain), false);
+  for (const state of ['proposed', 'submitted'])
+    assert.equal(
+      inspectShowsAuthorizedWaiting(
+        snapshot('job-a', { ready: true, armed: false, state, accept_enabled: false }),
+      ),
+      false,
+    );
   assert.equal(inspectShowsExecuting(executing), true);
   assert.equal(inspectShowsExecuting(authorized), false);
   assert.equal(inspectShowsExecuting(uncertain), false);
   assert.equal(inspectShowsUncertain(uncertain), true);
   assert.equal(inspectShowsUncertain(authorized), false);
   assert.equal(inspectShowsUncertain(executing), false);
-});
-
-void test('uncertain hides ready-not-armed copy', () => {
-  const view = snapshot('job-a', {
-    ready: true,
-    armed: false,
-    state: 'uncertain',
-    accept_enabled: false,
-  });
-  assert.equal(inspectShowsReadyNotArmed(view), false);
-  assert.equal(inspectShowsUncertain(view), true);
 });
 
 void test('overlay operative status distinguishes armed waiting executing uncertain', () => {

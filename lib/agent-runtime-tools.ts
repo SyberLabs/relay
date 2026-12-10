@@ -1,12 +1,12 @@
 import { AGENT_RUNTIME_CAPABILITIES } from './agent-runtime.ts';
 
-export const ALLOWED_AGENT_TOOLS = [
+const ALLOWED_AGENT_TOOLS = [
   'relay_read_job',
   'relay_request_answer',
   'relay_prepare_application',
   'relay_record_progress',
 ] as const;
-export type AllowedAgentTool = (typeof ALLOWED_AGENT_TOOLS)[number];
+type AllowedAgentTool = (typeof ALLOWED_AGENT_TOOLS)[number];
 
 export const FORBIDDEN_AGENT_TOOLS = [
   'verify_fact',
@@ -16,11 +16,6 @@ export const FORBIDDEN_AGENT_TOOLS = [
   'begin',
   'complete',
   'execute',
-] as const;
-
-export const PARKING_AGENT_TOOLS = [
-  'relay_request_answer',
-  'relay_prepare_application',
 ] as const;
 
 const object = (
@@ -115,10 +110,6 @@ export function isAllowedAgentTool(name: string): name is AllowedAgentTool {
 
 export function isForbiddenAgentTool(name: string) {
   return (FORBIDDEN_AGENT_TOOLS as readonly string[]).includes(name);
-}
-
-export function isParkingAgentTool(name: string) {
-  return (PARKING_AGENT_TOOLS as readonly string[]).includes(name);
 }
 
 export const DEFAULT_AGENT_CAPABILITIES = [...AGENT_RUNTIME_CAPABILITIES];

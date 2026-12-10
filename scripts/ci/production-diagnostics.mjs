@@ -1,4 +1,8 @@
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const BODY_BYTE_LIMIT = 2048;
 const BODY_READ_TIMEOUT_MS = 2_000;
@@ -212,4 +216,80 @@ export async function finishProductionServer(
       log.end();
     });
   }
+}
+
+/** A loopback port that was free a moment ago. */
+export async function freePort() {
+  const probe = createServer();
+  await new Promise((accept, reject) => {
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', accept);
+  });
+  const { port } = probe.address();
+  await new Promise((accept, reject) =>
+    probe.close((error) => (error ? reject(error) : accept())),
+  );
+  return port;
+}
+
+/** The bin script of an installed package. */
+export async function packageBin(root, name, command = name) {
+  const directory = resolve(root, 'node_modules', name);
+  const pkg = JSON.parse(
+    await readFile(resolve(directory, 'package.json'), 'utf8'),
+  );
+  return resolve(
+    directory,
+    typeof pkg.bin === 'string' ? pkg.bin : pkg.bin[command],
+  );
+}
+
+/** Run `node ...args` to completion; a non-zero exit rejects with `label`. */
+export function runNode(args, { root, env, label }) {
+  return new Promise((accept, reject) => {
+    const child = spawn(process.execPath, args, {
+      cwd: root,
+      env,
+      stdio: 'inherit',
+      windowsHide: true,
+    });
+    child.on('error', reject);
+    child.on('exit', (code, signal) =>
+      code === 0 ? accept() : reject(Error(`${label} (${code ?? signal})`)),
+    );
+  });
+}
+
+/** Start `node ...args` in its own process group, output appended to `log`. */
+export function startServer(args, { root, env, log }) {
+  const server = spawn(process.execPath, args, {
+    cwd: root,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    detached: process.platform !== 'win32',
+  });
+  server.stdout.pipe(log, { end: false });
+  server.stderr.pipe(log, { end: false });
+  server.on('error', (error) => {
+    server.startupError = error;
+  });
+  return server;
+}
+
+/** Probe `url` until it answers `status` (true), or two minutes pass (false). */
+export async function waitReady(server, { url, status, exited }) {
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
+    if (server.startupError) throw server.startupError;
+    if (server.exitCode !== null) throw Error(exited);
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(2_000) });
+      if (response.status === status) return true;
+    } catch {
+      /* The next bounded probe observes readiness. */
+    }
+    await delay(250);
+  }
+  return false;
 }

@@ -2,7 +2,7 @@
 import { Search } from 'lucide-react';
 import { queueRowHint, sentPip } from '../lib/runtime';
 
-export type QueueJob = {
+type QueueJob = {
   id: string;
   name: string;
   status: string;

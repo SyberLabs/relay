@@ -19,10 +19,10 @@ const SESSIONS = 'https://api.openai.com/v1/agents/sessions';
 const AGENTS_ORIGIN = 'https://api.openai.com';
 const AGENTS_PATH = '/v1/agents/';
 
-export type OpenAIAgentsOptions = {
+type OpenAIAgentsOptions = {
   apiKey: string;
   model: string;
-  fetch?: typeof fetch;
+  fetch?: typeof fetch | undefined;
   now?: () => number;
   timeoutMs?: number;
   settleDelayMs?: number;
@@ -71,7 +71,7 @@ export function assertAgentsUrl(url: string) {
   }
 }
 
-export function mapRequiredAction(action: unknown): RequiredAction {
+function mapRequiredAction(action: unknown): RequiredAction {
   const row =
     action && typeof action === 'object'
       ? (action as Record<string, unknown>)
@@ -92,7 +92,7 @@ export function mapRequiredAction(action: unknown): RequiredAction {
   };
 }
 
-export function isActionableSnapshot(snap: RuntimeSnapshot) {
+function isActionableSnapshot(snap: RuntimeSnapshot) {
   if (
     snap.status === 'idle' ||
     snap.status === 'cancelled' ||

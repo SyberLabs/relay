@@ -13,7 +13,6 @@ import {
   isSentJob,
   policyExpiryIso,
   queueRowHint,
-  runtimeLanes,
   asSheetJobs,
   jobsMatchingQueue,
   sentPip,
@@ -271,7 +270,7 @@ void test('authorized without begin is waiting, not active submitting', () => {
   );
 });
 
-void test('lanes put blockers south, outcomes west, and Held east', () => {
+void test('queue, sheet and lane predicates classify jobs', () => {
   const jobs = [
     { id: 'a', status: 'Held', blocker: '' },
     { id: 'b', status: 'Held', blocker: 'Missing start date' },
@@ -280,40 +279,6 @@ void test('lanes put blockers south, outcomes west, and Held east', () => {
     { id: 'e', status: 'Skip', blocker: 'old' },
     { id: 'f', status: 'Closed', blocker: '' },
   ];
-  const idle = runtimeLanes(jobs, '', 'Held');
-  assert.deepEqual(
-    idle.queue.map((j) => j.id),
-    ['a'],
-  );
-  assert.deepEqual(
-    idle.blocked.map((j) => j.id),
-    ['b'],
-  );
-  assert.deepEqual(
-    idle.sent.map((j) => j.id),
-    ['d', 'e', 'f'],
-  );
-  const loaded = runtimeLanes(jobs, 'a', 'Held');
-  assert.equal(loaded.core?.id, 'a');
-  assert.deepEqual(
-    loaded.queue.map((j) => j.id),
-    ['a'],
-  );
-  const loadedBlocked = runtimeLanes(jobs, 'b', 'Held');
-  assert.equal(loadedBlocked.core?.id, 'b');
-  assert.deepEqual(
-    loadedBlocked.blocked.map((j) => j.id),
-    ['b'],
-  );
-  assert.deepEqual(
-    loadedBlocked.queue.map((j) => j.id),
-    ['a'],
-  );
-  const all = runtimeLanes(jobs, '', 'All');
-  assert.deepEqual(
-    all.queue.map((j) => j.id),
-    ['a', 'c'],
-  );
   assert.deepEqual(
     jobsMatchingQueue(jobs, 'All').map((j) => j.id),
     ['a', 'b', 'c', 'd', 'e', 'f'],

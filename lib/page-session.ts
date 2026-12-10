@@ -1,4 +1,4 @@
-export type PageSession = {
+type PageSession = {
   epoch: number;
   expired: boolean;
 };
@@ -9,7 +9,7 @@ export type ResponseLike = {
   json: () => Promise<unknown>;
 };
 
-export type AuthorizedReply<T> =
+type AuthorizedReply<T> =
   | { kind: 'expired' }
   | { kind: 'ignore' }
   | { kind: 'error'; error: string }

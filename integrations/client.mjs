@@ -24,7 +24,7 @@ export class RelayError extends Error {
     this.detail = detail;
   }
 }
-export const SESSION_FILE = 'private-data/.session';
+const SESSION_FILE = 'private-data/.session';
 export function baseUrl() {
   const base = process.env.RELAY_URL || 'http://localhost:3000';
   let host;
@@ -42,7 +42,7 @@ export function baseUrl() {
     );
   return base.replace(/\/$/, '');
 }
-export async function readSession() {
+async function readSession() {
   try {
     const raw = await readFile(SESSION_FILE, 'utf8');
     return raw.trim() || null;

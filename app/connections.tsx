@@ -44,15 +44,17 @@ export function Connections({
   toolStatus: RelayToolStatus;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  current?: {
-    id: string;
-    job_key: string;
-    name: string;
-    url: string | null;
-    version: number;
-    status: string;
-    session?: string;
-  };
+  current?:
+    | {
+        id: string;
+        job_key: string;
+        name: string;
+        url: string | null;
+        version: number;
+        status: string;
+        session?: string;
+      }
+    | undefined;
   draft: string;
   notes: string;
   sources: {

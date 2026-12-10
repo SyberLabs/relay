@@ -1,22 +1,6 @@
 import { displayName } from './domain.ts';
 import { isTerminal } from './outcomes.ts';
 
-export type RuntimeJob = {
-  id: string;
-  name: string;
-  status: string;
-  blocker: string;
-  draft: string;
-  accepted_draft: string | null;
-  url?: string | null;
-  company?: string;
-  location?: string;
-  remote?: string;
-  source?: string;
-  comp_min?: number | null;
-  comp_max?: number | null;
-};
-
 export function splitJobName(name: string): { role: string; org: string } {
   const cleaned = displayName(name);
   const parts = cleaned.split(/\s+[—–-]\s+/);
@@ -61,7 +45,7 @@ export function sourceLabel(
   }
 }
 
-export type InspectReadiness = {
+type InspectReadiness = {
   ready: boolean;
   armed: boolean;
   accept_enabled: boolean;
@@ -71,7 +55,7 @@ export type InspectReadiness = {
   recorded_receipt?: string | null;
 } | null;
 
-export type ApplicationReviewKind =
+type ApplicationReviewKind =
   | 'preparing'
   | 'needs_answer'
   | 'draft_only'
@@ -107,110 +91,110 @@ function inspectHasPayload(inspect: InspectReadiness): boolean {
   );
 }
 
-export function applicationReviewKind(
-  job: {
-    status: string;
-    blocker: string;
-    draft: string;
-    accepted_draft: string | null;
-  },
+type ReviewJob = {
+  status: string;
+  blocker: string;
+  draft: string;
+  accepted_draft: string | null;
+};
+
+const isSubmittedStatus = (status: string) =>
+  status === 'Submitted' || status === 'Live loop';
+
+const needsAnswer = (job: ReviewJob, inspect: InspectReadiness) =>
+  Boolean(inspect?.fields?.some((field) => field.unknown)) ||
+  Boolean(job.blocker.trim() && job.status !== 'Skip');
+
+/** States Inspect records once a send was attempted or decided. */
+function recordedKind(
+  job: ReviewJob,
   inspect: InspectReadiness,
-): ApplicationReviewKind {
+): ApplicationReviewKind | null {
   const outcome = inspectOutcome(inspect);
   if (outcome === 'uncertain' || inspect?.state === 'uncertain')
     return 'uncertain';
-  if (
-    outcome === 'submitted' ||
-    job.status === 'Submitted' ||
-    job.status === 'Live loop'
-  )
+  if (outcome === 'submitted' || isSubmittedStatus(job.status))
     return 'submitted';
   if (outcome === 'not-submitted') return 'not_sent';
   if (inspect?.state === 'executing') return 'sending';
   if (inspect?.state === 'authorized') return 'authorized';
   if (isTerminal(job.status)) return 'ended';
-  const unknownField = inspect?.fields?.some((field) => field.unknown);
-  if (unknownField || (job.blocker.trim() && job.status !== 'Skip'))
-    return 'needs_answer';
+  return null;
+}
+
+export function applicationReviewKind(
+  job: ReviewJob,
+  inspect: InspectReadiness,
+): ApplicationReviewKind {
+  const recorded = recordedKind(job, inspect);
+  if (recorded) return recorded;
+  if (needsAnswer(job, inspect)) return 'needs_answer';
   if (inspect?.accept_enabled) return 'ready_for_approval';
-  if (
-    inspect &&
-    inspect.ready &&
-    !inspect.armed &&
-    inspect.state !== 'authorized' &&
-    inspect.state !== 'executing' &&
-    inspect.state !== 'submitted' &&
-    inspect.state !== 'uncertain'
-  )
-    return 'disconnected';
-  if (
+  // Authorized, executing, submitted and uncertain states returned above.
+  if (inspect?.ready && !inspect.armed) return 'disconnected';
+  const draftOnly =
     inspect &&
     !inspectHasPayload(inspect) &&
-    (job.status === 'Ready' || job.accepted_draft)
-  )
-    return 'draft_only';
-  return 'preparing';
+    (job.status === 'Ready' || job.accepted_draft);
+  return draftOnly ? 'draft_only' : 'preparing';
 }
+
+const REVIEW_COPY: Record<
+  ApplicationReviewKind,
+  { title: string; detail: string }
+> = {
+  ready_for_approval: {
+    title: 'Ready to send',
+    detail: 'Your agent is connected',
+  },
+  needs_answer: {
+    title: 'Needs an answer',
+    detail: 'Fill the highlighted field to continue.',
+  },
+  disconnected: {
+    title: 'Agent disconnected',
+    detail: 'Reconnect your agent to continue',
+  },
+  authorized: {
+    title: 'Approved, waiting for your agent to send',
+    detail: 'Your agent has not started sending yet.',
+  },
+  sending: {
+    title: 'Sending application',
+    detail: 'Your agent is submitting the application you approved',
+  },
+  submitted: {
+    title: 'Submission recorded',
+    detail: 'Confirmation recorded by your agent',
+  },
+  uncertain: {
+    title: 'Submission needs checking',
+    detail:
+      'Your agent could not confirm the result. Check before trying again.',
+  },
+  not_sent: {
+    title: 'Not sent',
+    detail: 'Your agent recorded that this was not sent.',
+  },
+  ended: {
+    title: 'Application ended',
+    detail: 'This record is closed. No send confirmation is on file.',
+  },
+  draft_only: {
+    title: 'Draft saved',
+    detail: 'The application form is not ready yet.',
+  },
+  preparing: {
+    title: 'Not prepared yet',
+    detail: 'Ask your agent to prepare the destination, answers, and files.',
+  },
+};
 
 export function applicationReviewCopy(kind: ApplicationReviewKind): {
   title: string;
   detail: string;
 } {
-  if (kind === 'ready_for_approval')
-    return {
-      title: 'Ready to send',
-      detail: 'Your agent is connected',
-    };
-  if (kind === 'needs_answer')
-    return {
-      title: 'Needs an answer',
-      detail: 'Fill the highlighted field to continue.',
-    };
-  if (kind === 'disconnected')
-    return {
-      title: 'Agent disconnected',
-      detail: 'Reconnect your agent to continue',
-    };
-  if (kind === 'authorized')
-    return {
-      title: 'Approved, waiting for your agent to send',
-      detail: 'Your agent has not started sending yet.',
-    };
-  if (kind === 'sending')
-    return {
-      title: 'Sending application',
-      detail: 'Your agent is submitting the application you approved',
-    };
-  if (kind === 'submitted')
-    return {
-      title: 'Submission recorded',
-      detail: 'Confirmation recorded by your agent',
-    };
-  if (kind === 'uncertain')
-    return {
-      title: 'Submission needs checking',
-      detail:
-        'Your agent could not confirm the result. Check before trying again.',
-    };
-  if (kind === 'not_sent')
-    return {
-      title: 'Not sent',
-      detail: 'Your agent recorded that this was not sent.',
-    };
-  if (kind === 'ended')
-    return {
-      title: 'Application ended',
-      detail: 'This record is closed. No send confirmation is on file.',
-    };
-  if (kind === 'draft_only')
-    return {
-      title: 'Draft saved',
-      detail: 'The application form is not ready yet.',
-    };
-  return {
-    title: 'Not prepared yet',
-    detail: 'Ask your agent to prepare the destination, answers, and files.',
-  };
+  return REVIEW_COPY[kind];
 }
 
 export function workbenchQueue<
@@ -230,8 +214,7 @@ export function queueRowHint(job: {
 }) {
   if (isSentJob(job)) {
     if (job.status === 'Skip') return 'Set aside';
-    if (job.status === 'Submitted' || job.status === 'Live loop')
-      return 'Submitted';
+    if (isSubmittedStatus(job.status)) return 'Submitted';
     return job.status;
   }
   if (job.blocker.trim()) return 'Needs an answer';
@@ -241,14 +224,13 @@ export function queueRowHint(job: {
 export function isBlockedJob(job: { status: string; blocker: string }) {
   if (!job.blocker.trim()) return false;
   if (job.status === 'Skip' || isTerminal(job.status)) return false;
-  if (job.status === 'Submitted' || job.status === 'Live loop') return false;
+  if (isSubmittedStatus(job.status)) return false;
   return true;
 }
 
 export function isSentJob(job: { status: string }) {
   return (
-    job.status === 'Submitted' ||
-    job.status === 'Live loop' ||
+    isSubmittedStatus(job.status) ||
     job.status === 'Skip' ||
     isTerminal(job.status)
   );
@@ -261,25 +243,6 @@ export function sentPip(status: string) {
   return 'q';
 }
 
-export function runtimeLanes<
-  T extends { id: string; status: string; blocker: string },
->(
-  jobs: T[],
-  selectedId: string,
-  filter: string,
-): { queue: T[]; sent: T[]; blocked: T[]; core: T | null } {
-  const core = jobs.find((job) => job.id === selectedId) ?? null;
-  const blocked = jobs.filter((job) => isBlockedJob(job));
-  const blockedIds = new Set(blocked.map((job) => job.id));
-  const sent = jobs.filter((job) => isSentJob(job));
-  const sentIds = new Set(sent.map((job) => job.id));
-  const queue = jobs.filter((job) => {
-    if (blockedIds.has(job.id)) return false;
-    if (filter === 'All') return !sentIds.has(job.id);
-    return job.status === filter;
-  });
-  return { queue, sent, blocked, core };
-}
 
 export function jobsMatchingQueue<T extends { status: string }>(
   jobs: T[],

@@ -139,37 +139,10 @@ function ToolsPanel({
   );
 }
 
-export function RuntimeModals({
-  which,
-  onClose,
-  job,
-  sources,
-  fit,
-  draft,
-  onAccept,
-  onSkip,
-  onEdit,
-  blockedQuestion,
-  blockedNote,
-  blockedAnswer,
-  onBlockedAnswer,
-  onBlockedSubmit,
-  onBlockedDrop,
-  saveProfile,
-  onSaveProfile,
-  toolStatus,
-  policy,
-  jobs,
-  onSaveLimits,
-  busy,
-  acceptDisabled,
-  sessionRef,
-  onUnauthorized,
-  onNavigate,
-}: {
+type RuntimeModalProps = {
   which: RuntimeModal;
   onClose: () => void;
-  job?: { name: string; status: string } | null;
+  job?: { name: string; status: string } | null | undefined;
   sources: { notes: string }[];
   fit: { gates: Gate[]; reason: string } | null;
   draft: string;
@@ -193,11 +166,14 @@ export function RuntimeModals({
     enabled: boolean;
   }) => boolean | void | Promise<boolean | void>;
   busy: boolean;
-  acceptDisabled?: boolean;
+  acceptDisabled?: boolean | undefined;
   sessionRef: { current: WorkspaceSession };
   onUnauthorized: () => void;
   onNavigate: (event: { preventDefault: () => void }) => void;
-}) {
+};
+
+export function RuntimeModals(props: RuntimeModalProps) {
+  const { which, onClose } = props;
   useEffect(() => {
     if (!which) return;
     function onKey(event: KeyboardEvent) {
@@ -211,39 +187,7 @@ export function RuntimeModals({
     return () => window.removeEventListener('keydown', onKey);
   }, [which, onClose]);
   if (!which) return null;
-  return (
-    <RuntimeModalDialog
-      key={which}
-      {...{
-        which,
-        onClose,
-        job,
-        sources,
-        fit,
-        draft,
-        onAccept,
-        onSkip,
-        onEdit,
-        blockedQuestion,
-        blockedNote,
-        blockedAnswer,
-        onBlockedAnswer,
-        onBlockedSubmit,
-        onBlockedDrop,
-        saveProfile,
-        onSaveProfile,
-        toolStatus,
-        policy,
-        jobs,
-        onSaveLimits,
-        busy,
-        acceptDisabled,
-        sessionRef,
-        onUnauthorized,
-        onNavigate,
-      }}
-    />
-  );
+  return <RuntimeModalDialog key={which} {...props} which={which} />;
 }
 
 function RuntimeModalDialog({
@@ -273,38 +217,7 @@ function RuntimeModalDialog({
   sessionRef,
   onUnauthorized,
   onNavigate,
-}: {
-  which: Exclude<RuntimeModal, null>;
-  onClose: () => void;
-  job?: { name: string; status: string } | null;
-  sources: { notes: string }[];
-  fit: { gates: Gate[]; reason: string } | null;
-  draft: string;
-  onAccept: () => void;
-  onSkip: () => void;
-  onEdit: () => void;
-  blockedQuestion: string;
-  blockedNote: string;
-  blockedAnswer: string;
-  onBlockedAnswer: (value: string) => void;
-  onBlockedSubmit: () => void;
-  onBlockedDrop: () => void;
-  saveProfile: boolean;
-  onSaveProfile: (value: boolean) => void;
-  toolStatus: RelayToolStatus;
-  policy: ApplicationPolicy | null;
-  jobs: { id: string; name: string; status: string }[];
-  onSaveLimits: (input: {
-    maximum: number;
-    review: string;
-    enabled: boolean;
-  }) => boolean | void | Promise<boolean | void>;
-  busy: boolean;
-  acceptDisabled?: boolean;
-  sessionRef: { current: WorkspaceSession };
-  onUnauthorized: () => void;
-  onNavigate: (event: { preventDefault: () => void }) => void;
-}) {
+}: RuntimeModalProps & { which: Exclude<RuntimeModal, null> }) {
   const [profile, setProfile] = useState<RuntimeModalProfile | null>(null);
   const [resume, setResume] = useState('');
   const [candidates, setCandidates] = useState<

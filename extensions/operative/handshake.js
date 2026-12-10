@@ -1,6 +1,6 @@
 export const OPERATIVE_ACTOR = 'Relay first-party operative';
 
-export function extensionOriginRefusal(origin) {
+function extensionOriginRefusal(origin) {
   if (typeof origin !== 'string' || origin.startsWith('chrome-extension:'))
     return {
       ok: false,
@@ -74,44 +74,67 @@ export function runOutcomeCopy(result) {
   return result?.error || 'Operative stopped without submitting.';
 }
 
-async function recordTerminal(io, action, viewer, id, digest, receipt) {
+/**
+ * @typedef {{ ok: boolean, status: number, json: any }} PageReply
+ * @typedef {{ viewer: string, id: string, digest: string }} Permit
+ * @typedef {{ submitted: boolean, fills: number, receipt: string, uncertain?: true }} Observed
+ * @typedef {{ action: 'complete' | 'uncertain' | 'not-submitted', observed: Observed, done: object }} Terminal
+ */
+
+const waitAborted = () =>
+  fail({
+    code: 'wait_aborted',
+    error: 'Application wait stopped because the operative closed.',
+  });
+const BAD_MANIFEST = 'Begin returned an unreadable manifest. Do not submit.';
+
+/** @param {PageReply} reply @param {string} fallback @param {object} [extra] */
+function refused(reply, fallback, extra = {}) {
+  return fail({
+    status: reply.status,
+    ...extra,
+    error: reply.json?.error || fallback,
+  });
+}
+
+/** @param {Permit} permit @param {Terminal} terminal */
+async function recordTerminal(io, permit, terminal) {
+  let recorded;
   try {
-    return await io.pageFetch('/api/applications', {
-      action,
-      viewer,
-      id,
-      digest,
-      receipt,
+    recorded = await io.pageFetch('/api/applications', {
+      action: terminal.action,
+      ...permit,
+      receipt: terminal.observed.receipt,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return {
+    recorded = {
       ok: false,
       status: 0,
-      json: {
-        error: message || 'Relay did not save the terminal record.',
-      },
+      json: { error: message || 'Relay did not save the terminal record.' },
     };
   }
+  return recorded.ok
+    ? terminal.done
+    : recordingFailed(recorded, terminal.observed);
 }
 
 function incompleteFields(fields) {
-  if (
-    !Array.isArray(fields) ||
-    fields.length === 0 ||
-    fields.some(
+  const complete =
+    Array.isArray(fields) &&
+    fields.length > 0 &&
+    fields.every(
       (field) =>
-        !field ||
-        field.unknown === true ||
-        typeof field.value !== 'string' ||
-        field.value.length === 0,
-    )
-  )
-    return fail({
-      code: 'incomplete_fields',
-      error: 'Provide complete known fields before arming.',
-    });
-  return null;
+        field &&
+        field.unknown !== true &&
+        typeof field.value === 'string' &&
+        field.value.length > 0,
+    );
+  if (complete) return null;
+  return fail({
+    code: 'incomplete_fields',
+    error: 'Provide complete known fields before arming.',
+  });
 }
 
 function isAbort(error) {
@@ -123,73 +146,49 @@ function isAbort(error) {
   );
 }
 
-export async function runFixtureSend(io, input) {
+async function refuseBeforeStart(io, input) {
   const originRefusal = extensionOriginRefusal(await io.pageOrigin());
   if (originRefusal) return originRefusal;
   const missing = incompleteFields(input.fields);
   if (missing) return missing;
-
   const probe = await io.probeFixture(input.destination);
-  if (!probe?.ok)
-    return fail({
-      code: probe?.code || 'not_fixture',
-      error:
-        probe?.error ||
-        'This tab is not the fictional fixture form. The operative did not start.',
-    });
+  if (probe?.ok) return null;
+  return fail({
+    code: probe?.code || 'not_fixture',
+    error:
+      probe?.error ||
+      'This tab is not the fictional fixture form. The operative did not start.',
+  });
+}
 
-  const workspace = await io.pageFetch('/api/workspace');
-  if (workspace.status === 401 || typeof workspace.json?.viewer !== 'string')
-    return fail({
-      status: workspace.status === 401 ? 401 : workspace.status,
-      code: 'unauthenticated',
-      error: workspace.json?.error || 'Sign in first.',
-    });
-  const viewer = workspace.json.viewer;
-  const job = input.job;
+const INSPECT_REFUSALS = {
+  401: { code: 'unauthenticated', fallback: 'Sign in first.' },
+  404: { code: 'job_unavailable', fallback: 'A selected job is unavailable.' },
+};
+
+/** Prepare and arm the exact application; returns the wait pin or a refusal. */
+async function prepareAndArm(io, input, viewer) {
+  const { job } = input;
   const actor = input.actor || OPERATIVE_ACTOR;
-
   const inspect = await io.pageFetch(
     `/api/applications?job=${encodeURIComponent(job)}`,
   );
-  if (inspect.status === 401)
-    return fail({
-      status: 401,
-      code: 'unauthenticated',
-      error: inspect.json?.error || 'Sign in first.',
-    });
-  if (inspect.status === 404)
-    return fail({
-      status: 404,
-      code: 'job_unavailable',
-      error: inspect.json?.error || 'A selected job is unavailable.',
-    });
-  if (!inspect.ok)
-    return fail({
-      status: inspect.status,
-      error: inspect.json?.error || 'Inspect was refused.',
-    });
-  const preparationRevision =
-    inspect.json.preparation_revision === undefined
-      ? null
-      : inspect.json.preparation_revision;
-
+  const known = INSPECT_REFUSALS[inspect.status];
+  if (known)
+    return { refusal: refused(inspect, known.fallback, { code: known.code }) };
+  if (!inspect.ok) return { refusal: refused(inspect, 'Inspect was refused.') };
   const prepared = await io.pageFetch('/api/applications', {
     action: 'prepare',
     viewer,
     job,
-    preparation_revision: preparationRevision,
+    preparation_revision: inspect.json.preparation_revision ?? null,
     actor,
     destination: input.destination,
     fields: input.fields,
     files: input.files ?? [],
   });
   if (!prepared.ok)
-    return fail({
-      status: prepared.status,
-      error: prepared.json?.error || 'Prepare was refused.',
-    });
-
+    return { refusal: refused(prepared, 'Prepare was refused.') };
   const armed = await io.pageFetch('/api/applications', {
     action: 'arm',
     viewer,
@@ -198,191 +197,136 @@ export async function runFixtureSend(io, input) {
     id: input.operationId || crypto.randomUUID(),
     actor,
   });
-  if (!armed.ok)
-    return fail({
-      status: armed.status,
-      error: armed.json?.error || 'Arm was refused.',
-    });
-
-  const pin = {
-    job,
-    preparation_revision: armed.json.preparation_revision,
-    id: armed.json.operation_id,
-    digest: armed.json.digest,
-    actor,
-    ...(typeof input.wait_ms === 'number' ? { wait_ms: input.wait_ms } : {}),
+  if (!armed.ok) return { refusal: refused(armed, 'Arm was refused.') };
+  return {
+    pin: {
+      job,
+      preparation_revision: armed.json.preparation_revision,
+      id: armed.json.operation_id,
+      digest: armed.json.digest,
+      actor,
+      ...(typeof input.wait_ms === 'number' ? { wait_ms: input.wait_ms } : {}),
+    },
   };
+}
 
+async function waitForAccept(io, pin) {
   let authorized;
   try {
     authorized = await io.wait(pin);
   } catch (error) {
-    if (isAbort(error) || io.signal?.aborted)
-      return fail({
-        code: 'wait_aborted',
-        error: 'Application wait stopped because the operative closed.',
-      });
-    return fail({
-      code: 'wait_failed',
-      error: error instanceof Error ? error.message : 'Wait failed.',
-    });
+    if (isAbort(error) || io.signal?.aborted) return { refusal: waitAborted() };
+    const message = error instanceof Error ? error.message : 'Wait failed.';
+    return { refusal: fail({ code: 'wait_failed', error: message }) };
   }
-  if (io.signal?.aborted)
-    return fail({
-      code: 'wait_aborted',
-      error: 'Application wait stopped because the operative closed.',
-    });
-  if (!authorized?.authorized)
-    return fail({
+  if (io.signal?.aborted) return { refusal: waitAborted() };
+  if (authorized?.authorized) return { authorized };
+  return {
+    refusal: fail({
       code: authorized?.code || 'wait_failed',
       error: authorized?.error || 'Application wait did not authorize send.',
-    });
+    }),
+  };
+}
 
-  const begun = await io.pageFetch('/api/applications', {
-    action: 'begin',
-    viewer: authorized.viewer || viewer,
-    id: authorized.id,
-    digest: authorized.digest,
-  });
+function refuseBegin(begun) {
   if (begun.status === 409)
-    return fail({
-      status: 409,
+    return refused(begun, 'Application is already executing.', {
       code: 'executing',
-      error: begun.json?.error || 'Application is already executing.',
     });
-  if (!begun.ok || begun.json?.execute !== true)
-    return fail({
-      status: begun.status,
-      code: 'no_permit',
-      error: begun.json?.error || 'Execute permit was not granted.',
-    });
+  if (begun.ok && begun.json?.execute === true) return null;
+  return refused(begun, 'Execute permit was not granted.', {
+    code: 'no_permit',
+  });
+}
 
-  const manifest = begun.json.operation?.manifest;
-  let parsed;
+function readManifest(raw) {
   try {
-    parsed = JSON.parse(manifest);
+    const parsed = JSON.parse(raw);
+    const readable =
+      parsed &&
+      typeof parsed.destination === 'string' &&
+      Array.isArray(parsed.fields);
+    return readable ? parsed : null;
   } catch {
-    parsed = null;
+    return null;
   }
-  if (
-    !parsed ||
-    typeof parsed.destination !== 'string' ||
-    !Array.isArray(parsed.fields)
-  ) {
-    const recorded = await recordTerminal(
-      io,
-      'not-submitted',
-      authorized.viewer || viewer,
-      authorized.id,
-      authorized.digest,
-      'Begin returned an unreadable manifest. Do not submit.',
-    );
-    if (!recorded.ok)
-      return recordingFailed(recorded, {
-        submitted: false,
-        fills: 0,
-        receipt: 'Begin returned an unreadable manifest. Do not submit.',
-      });
-    return fail({
-      code: 'bad_manifest',
-      error: 'Begin returned an unreadable manifest. Do not submit.',
-    });
-  }
-  const filled = await io.fillOnce(parsed.fields, parsed.destination);
+}
+
+/** @returns {Terminal} */
+function badManifestTerminal() {
+  return {
+    action: 'not-submitted',
+    observed: { submitted: false, fills: 0, receipt: BAD_MANIFEST },
+    done: fail({ code: 'bad_manifest', error: BAD_MANIFEST }),
+  };
+}
+
+const isWrongTab = (filled) =>
+  filled.fills === 0 ||
+  filled.code === 'wrong_host' ||
+  filled.code === 'not_fixture';
+
+/** Map one fill attempt to the single terminal record Relay must save. @returns {Terminal} */
+function fillTerminal(filled) {
   if (filled.uncertain) {
-    const note =
+    const receipt =
       filled.note ||
       'Submit may have begun. Outcome is uncertain. Do not submit again.';
-    const recorded = await recordTerminal(
-      io,
-      'uncertain',
-      authorized.viewer || viewer,
-      authorized.id,
-      authorized.digest,
-      note,
-    );
-    if (!recorded.ok)
-      return recordingFailed(recorded, {
-        submitted: false,
-        fills: filled.fills || 1,
-        receipt: note,
-        uncertain: true,
-      });
-    return {
-      ok: true,
-      submitted: false,
-      fills: filled.fills || 1,
-      uncertain: true,
-      receipt: note,
-    };
+    const fills = filled.fills || 1;
+    const observed = { submitted: false, fills, receipt, uncertain: true };
+    return { action: 'uncertain', observed, done: { ok: true, ...observed } };
   }
-  if (
-    filled.fills === 0 ||
-    filled.code === 'wrong_host' ||
-    filled.code === 'not_fixture'
-  ) {
-    const note =
+  if (isWrongTab(filled)) {
+    const receipt =
       filled.note ||
       filled.error ||
       'Fixture tab was not the fictional form. Do not submit.';
-    const recorded = await recordTerminal(
-      io,
-      'not-submitted',
-      authorized.viewer || viewer,
-      authorized.id,
-      authorized.digest,
-      note,
-    );
-    if (!recorded.ok)
-      return recordingFailed(recorded, {
-        submitted: false,
-        fills: 0,
-        receipt: note,
-      });
-    return fail({
-      code: filled.code || 'not_fixture',
-      error: note,
-    });
-  }
-  if (filled.submitted && filled.receipt) {
-    const recorded = await recordTerminal(
-      io,
-      'complete',
-      authorized.viewer || viewer,
-      authorized.id,
-      authorized.digest,
-      filled.receipt,
-    );
-    if (!recorded.ok)
-      return recordingFailed(recorded, {
-        submitted: true,
-        fills: 1,
-        receipt: filled.receipt,
-      });
     return {
-      ok: true,
-      submitted: true,
-      fills: 1,
-      receipt: filled.receipt,
+      action: 'not-submitted',
+      observed: { submitted: false, fills: 0, receipt },
+      done: fail({ code: filled.code || 'not_fixture', error: receipt }),
     };
   }
-  const note =
+  if (filled.submitted && filled.receipt) {
+    const observed = { submitted: true, fills: 1, receipt: filled.receipt };
+    return { action: 'complete', observed, done: { ok: true, ...observed } };
+  }
+  const receipt =
     filled.note ||
     'Fixture submit no-op; no confirmation heading. Do not submit again.';
-  const recorded = await recordTerminal(
-    io,
-    'uncertain',
-    authorized.viewer || viewer,
-    authorized.id,
-    authorized.digest,
-    note,
-  );
-  if (!recorded.ok)
-    return recordingFailed(recorded, {
-      submitted: false,
-      fills: 1,
-      receipt: note,
-      uncertain: true,
-    });
-  return { ok: true, submitted: false, fills: 1, uncertain: true };
+  return {
+    action: 'uncertain',
+    observed: { submitted: false, fills: 1, receipt, uncertain: true },
+    done: { ok: true, submitted: false, fills: 1, uncertain: true },
+  };
+}
+
+export async function runFixtureSend(io, input) {
+  const early = await refuseBeforeStart(io, input);
+  if (early) return early;
+  const workspace = await io.pageFetch('/api/workspace');
+  if (workspace.status === 401 || typeof workspace.json?.viewer !== 'string')
+    return refused(workspace, 'Sign in first.', { code: 'unauthenticated' });
+  const viewer = workspace.json.viewer;
+  const armed = await prepareAndArm(io, input, viewer);
+  if (armed.refusal) return armed.refusal;
+  const waited = await waitForAccept(io, armed.pin);
+  if (waited.refusal) return waited.refusal;
+  const { authorized } = waited;
+  const permit = {
+    viewer: authorized.viewer || viewer,
+    id: authorized.id,
+    digest: authorized.digest,
+  };
+  const begun = await io.pageFetch('/api/applications', {
+    action: 'begin',
+    ...permit,
+  });
+  const beginRefusal = refuseBegin(begun);
+  if (beginRefusal) return beginRefusal;
+  const manifest = readManifest(begun.json.operation?.manifest);
+  if (!manifest) return recordTerminal(io, permit, badManifestTerminal());
+  const filled = await io.fillOnce(manifest.fields, manifest.destination);
+  return recordTerminal(io, permit, fillTerminal(filled));
 }

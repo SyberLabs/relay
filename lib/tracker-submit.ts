@@ -1,6 +1,6 @@
-export type TrackerSubmitAction = 'preview' | 'import';
+type TrackerSubmitAction = 'preview' | 'import';
 
-export type TrackerSubmitGate = {
+type TrackerSubmitGate = {
   generation: number;
   pending: TrackerSubmitAction | null;
 };

@@ -31,16 +31,17 @@ const object = (properties: Json, required: string[] = []) => ({
   additionalProperties: false,
 });
 async function call(url: string, body?: Json, signal?: AbortSignal) {
+  const init: RequestInit = { signal: signal ?? null };
   const r = await fetch(
     url,
     body
       ? {
+          ...init,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          signal,
         }
-      : { signal },
+      : init,
   );
   const result = (await r.json()) as {
     error?: string;

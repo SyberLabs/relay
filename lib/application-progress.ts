@@ -1,4 +1,6 @@
-export type ApplicationProgress = {
+import { hasOnlyKeys, isRecordId, isText, isVersion } from './guards.ts';
+
+type ApplicationProgress = {
   action: 'progress';
   id: string;
   version: number;
@@ -8,38 +10,34 @@ export type ApplicationProgress = {
   viewer?: string;
 };
 
+const PROGRESS_FIELDS = [
+  'action',
+  'id',
+  'version',
+  'operation_id',
+  'note',
+  'blocker',
+  'viewer',
+] as const;
+
 export function validateProgress(value: unknown): ApplicationProgress {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw Error('Progress must be an object.');
   const b = value as Record<string, unknown>;
-  const fields = new Set([
-    'action',
-    'id',
-    'version',
-    'operation_id',
-    'note',
-    'blocker',
-    'viewer',
-  ]);
-  if (Object.keys(b).some((key) => !fields.has(key)))
+  if (!hasOnlyKeys(b, PROGRESS_FIELDS))
     throw Error(
       'Progress cannot change drafts, acceptance, or application status.',
     );
-  if (
-    b.action !== 'progress' ||
-    !Number.isSafeInteger(b.version) ||
-    Number(b.version) < 1 ||
-    typeof b.id !== 'string' ||
-    !/^[\w.:-]{1,128}$/.test(b.id) ||
-    typeof b.operation_id !== 'string' ||
-    !/^[\w.:-]{1,128}$/.test(b.operation_id) ||
-    typeof b.note !== 'string' ||
-    !b.note.trim() ||
-    b.note.length > 4000 ||
-    typeof b.blocker !== 'string' ||
-    b.blocker.length > 4000 ||
-    (b.viewer !== undefined && typeof b.viewer !== 'string')
-  )
+  const valid =
+    b.action === 'progress' &&
+    isVersion(b.version) &&
+    isRecordId(b.id) &&
+    isRecordId(b.operation_id) &&
+    isText(b.note, 4000) &&
+    b.note.trim() !== '' &&
+    isText(b.blocker, 4000, true) &&
+    (b.viewer === undefined || typeof b.viewer === 'string');
+  if (!valid)
     throw Error(
       'Progress requires a job ID, version, operation ID, note, and explicit blocker (up to 4000 characters each).',
     );

@@ -1,10 +1,11 @@
+import { isNullableText, isText } from './guards.ts';
 export const APPLICATION_WAIT_POLL_MS = 3_000;
 export const APPLICATION_WAIT_ARM_MS = 12_000;
 export const APPLICATION_WAIT_DEFAULT_MS = 40_000;
 export const APPLICATION_WAIT_MAX_MS = 300_000;
 export const APPLICATION_WAIT_MAX_REQUESTS = 126;
 
-export type ApplicationWaitPin = {
+type ApplicationWaitPin = {
   job: string;
   preparation_revision: string | null;
   id: string;
@@ -13,7 +14,7 @@ export type ApplicationWaitPin = {
   wait_ms?: number;
 };
 
-export type ApplicationWaitAuthorized = {
+type ApplicationWaitAuthorized = {
   authorized: true;
   viewer: string;
   job: string;
@@ -23,7 +24,7 @@ export type ApplicationWaitAuthorized = {
   state: 'authorized';
 };
 
-export type ApplicationWaitIo = {
+type ApplicationWaitIo = {
   readWorkspace: (signal: AbortSignal) => Promise<unknown>;
   inspect: (job: string, signal: AbortSignal) => Promise<unknown>;
   arm: (body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>;
@@ -119,31 +120,19 @@ function rethrowIo(error: unknown): never {
 }
 
 function requirePin(pin: ApplicationWaitPin) {
-  if (
-    typeof pin.job !== 'string' ||
-    pin.job.length === 0 ||
-    pin.job.length > 100 ||
-    typeof pin.id !== 'string' ||
-    pin.id.length === 0 ||
-    pin.id.length > 100 ||
-    typeof pin.digest !== 'string' ||
-    pin.digest.length === 0 ||
-    pin.digest.length > 64 ||
-    typeof pin.actor !== 'string' ||
-    pin.actor.length === 0 ||
-    pin.actor.length > 100 ||
-    !(
-      pin.preparation_revision === null ||
-      (typeof pin.preparation_revision === 'string' &&
-        pin.preparation_revision.length <= 100)
-    ) ||
-    (pin.wait_ms !== undefined &&
-      !(
-        Number.isInteger(pin.wait_ms) &&
-        pin.wait_ms >= 1 &&
-        pin.wait_ms <= APPLICATION_WAIT_MAX_MS
-      ))
-  )
+  const validWait =
+    pin.wait_ms === undefined ||
+    (Number.isInteger(pin.wait_ms) &&
+      pin.wait_ms >= 1 &&
+      pin.wait_ms <= APPLICATION_WAIT_MAX_MS);
+  const valid =
+    isText(pin.job, 100) &&
+    isText(pin.id, 100) &&
+    isText(pin.digest, 64) &&
+    isText(pin.actor, 100) &&
+    isNullableText(pin.preparation_revision, 100) &&
+    validWait;
+  if (!valid)
     refuse({
       error:
         'Supply job, preparation_revision, operation id, digest and actor.',
@@ -155,19 +144,12 @@ function parseView(raw: unknown): InspectWaitView {
   const record = asRecord(raw);
   if (
     !record ||
-    typeof record.job_id !== 'string' ||
-    record.job_id.length === 0 ||
-    typeof record.viewer !== 'string' ||
-    record.viewer.length === 0 ||
-    !(
-      record.preparation_revision === null ||
-      typeof record.preparation_revision === 'string'
-    ) ||
-    !(
-      record.operation_id === null || typeof record.operation_id === 'string'
-    ) ||
-    !(record.digest === null || typeof record.digest === 'string') ||
-    !(record.state === null || typeof record.state === 'string') ||
+    !isText(record.job_id, Infinity) ||
+    !isText(record.viewer, Infinity) ||
+    !isNullableText(record.preparation_revision) ||
+    !isNullableText(record.operation_id) ||
+    !isNullableText(record.digest) ||
+    !isNullableText(record.state) ||
     typeof record.armed !== 'boolean'
   )
     refuse({
@@ -183,16 +165,12 @@ function parseView(raw: unknown): InspectWaitView {
     digest: record.digest,
     state: record.state,
     armed: record.armed,
-    recorded_result:
-      typeof record.recorded_result === 'string' ||
-      record.recorded_result === null
-        ? record.recorded_result
-        : null,
-    recorded_receipt:
-      typeof record.recorded_receipt === 'string' ||
-      record.recorded_receipt === null
-        ? record.recorded_receipt
-        : null,
+    recorded_result: isNullableText(record.recorded_result)
+      ? record.recorded_result
+      : null,
+    recorded_receipt: isNullableText(record.recorded_receipt)
+      ? record.recorded_receipt
+      : null,
   };
 }
 
